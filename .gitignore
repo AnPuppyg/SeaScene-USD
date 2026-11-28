@@ -1,0 +1,20 @@
+# Python & caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Heavy local datasets, raw downloads & generated outputs
+outputs/
+reports/
+downloads/
+assets/external/
+assets/converted/
+*.bin
+*.jpg
+*.jpeg
+*.exr
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store

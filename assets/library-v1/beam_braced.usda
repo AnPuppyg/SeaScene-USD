@@ -1,0 +1,46 @@
+#usda 1.0
+(
+    defaultPrim = "Asset"
+    metersPerUnit = 1
+    upAxis = "Z"
+    subLayers = [@components/materials.usda@]
+)
+def Xform "Asset"
+{
+    custom string asset:id = "beam_braced"
+    custom string asset:version = "1.0.0"
+    custom string semantic:class = "structure"
+    def Xform "Visual"
+    {
+        def Cube "Web" (prepend apiSchemas = ["MaterialBindingAPI"])
+        {
+            double size = 1
+            double3 xformOp:scale = (0.16,0.7,1)
+            uniform token[] xformOpOrder = ["xformOp:scale"]
+            rel material:binding = </Asset/Looks/Rust>
+        }
+        def Cube "FlangeLeft" (prepend apiSchemas = ["MaterialBindingAPI"])
+        {
+            double size = 1
+            double3 xformOp:translate = (0,-0.39,0)
+            double3 xformOp:scale = (0.8,0.12,1)
+            uniform token[] xformOpOrder = ["xformOp:translate","xformOp:scale"]
+            rel material:binding = </Asset/Looks/Steel>
+        }
+        def Cube "FlangeRight" (prepend apiSchemas = ["MaterialBindingAPI"])
+        {
+            double size = 1
+            double3 xformOp:translate = (0,0.39,0)
+            double3 xformOp:scale = (0.8,0.12,1)
+            uniform token[] xformOpOrder = ["xformOp:translate","xformOp:scale"]
+            rel material:binding = </Asset/Looks/Steel>
+        }
+    }
+    def Cube "Collision" (prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"])
+    {
+        double size = 1
+        token visibility = "invisible"
+        uniform token purpose = "proxy"
+        rel material:binding:physics = </Asset/Looks/Physics>
+    }
+}
