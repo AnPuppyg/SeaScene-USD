@@ -32,10 +32,17 @@ bash scripts/run_usd_python.sh -c "from pxr import Usd; print('OpenUSD OK:', Usd
 - 单位：`metersPerUnit = 1.0`（米制），坐标系：`upAxis = 'Z'`（Z 轴朝上）
 - 原点：底面中心位于 `(0, 0, 0)`（放到海床上 `(x, y, z_seabed)` 即可精准贴地）
 - 层级：
-  - `/Asset/Visual`：带 PBR 材质的视觉网格（贴图用相对路径）
+  - `/Asset/Visual`：带 PBR 材质（含法线贴图）的高精视觉网格（贴图用相对路径）
   - `/Asset/Collision`：启用 `UsdPhysics.CollisionAPI` 的低模碰撞体（`purpose = 'guide'`）
-  - `/Asset/Acoustic`：声学属性（`acoustic:reflectivity`）
+  - `/Asset/Acoustic`：声学属性（`acoustic:reflectivity`）及面向重资产的简化声学网格 `/Asset/Acoustic/AcousticMesh`（`purpose = 'proxy'`）
 - 元数据登记在资产包根目录的 `catalog.json` 中。
+
+### 2.1.1 构建光学 / 声学双网格资产包（加速声呐射线追踪）
+针对含数十万至百万三角面的高模资产（如海岸礁石 81.3 万面、宝箱 10.3 万面），可使用内置体素聚类抽稀打包器自动生成约 1 万面的声学简化网格（兼顾声呐射线追踪速度与表面起伏细节）：
+
+```bash
+bash scripts/run_usd_python.sh scripts/build_dual_mesh_asset_pack.py   --output assets/converted/polyhaven-dual-mesh-v2
+```
 
 ### 2.2 导入任意外部 USD / glTF 模型（如师兄给的资产、Blender 导出模型）
 只需一条命令即可自动完成单位/Y-up→Z-up 轴向转换、底面归零、碰撞盒生成、声学反射率标记并注册进 `catalog.json`：
@@ -75,9 +82,24 @@ bash scripts/run_usd_python.sh scripts/generate_from_text.py \
 当前支持的关键语义：
 - **场景尺寸与地形**：`20x16米`、`大型`/`紧凑`、`地形起伏`/`起伏沙地`/`沙丘`
 - **水质预设**：`清澈`(`clear`)、`近岸`(`coastal`)、`浑浊`/`低能见度`(`turbid`)
-- **G1 参数化结构**：`水下涵洞`、`人工鱼礁`、`导管架`、`悬挂绳索`
-- **复合结构与道具**：`海底管线`（4 段法兰自动贴合）、`穿行门架`、`礁石`、`木桶`/`旧木桶`、`木箱`、`塑料箱`、`海洋浮标`、`救生圈`、`宝箱`、`塑料瓶`
-- **空间关系**：`左侧`/`右侧`/`中央`/`远处`/`涵洞后方`/`门架后方`、`围绕<锚点>`、`成排`、`散落`
+- **6 类 G1 参数化结构**：`水下涵洞`、`人工鱼礁`、`导管架`、`悬挂绳索`、**`水下洞穴`/`溶洞`**（高起伏 3D 拱形岩石网格 + 精确网格碰撞）、**`大坝水闸`/`混凝土墙`/`桩基群`**
+- **复合结构与道具**：`海底管线`（4 段法兰自动贴合）、`穿行门架`、`礁石`、`木桶`/`旧木桶`、`木箱`、`塑料箱`、`海洋浮标`、`救生圈`、`宝箱`、`塑料瓶`、`塑料袋`/`包装盒`、`塑料垃圾带`（支持多尺寸随机散落与三层通用资产解析）
+- **空间关系**：`左侧`/`右侧`/`中央`/`远处`/`涵洞后方`/`洞穴后方`/`水闸后方`/`门架后方`、`围绕<锚点>`、`成排`、`散落`
+- **操作/抓取任务开关**：追加 `--dynamic-target` 可自动为目标物 `/World/Targets/Target001` 启用 `UsdPhysics.RigidBodyAPI` + `UsdPhysics.MassAPI`（默认 `1.2 kg`）
+
+### 3.1.1 一键快速生成脚本 (`scripts/make_scene.sh`)
+无需手动指定输出目录（自动按时间戳创建目录，永不覆盖历史场景）：
+```bash
+bash scripts/make_scene.sh "一个20x14米近岸起伏沙地场景，中央有一个水下洞穴，左侧有两个旧木桶，洞穴后方放置一个目标救生圈。" --dynamic-target --preview
+# 如需生成后直接打开 Isaac Sim GUI 查看，末尾追加 --open：
+bash scripts/make_scene.sh "在沙质海床上生成一片废弃塑料垃圾带，包含不同尺寸的塑料袋、瓶子和包装盒，分布不规则。" --open
+```
+
+### 3.1.2 批量程序化基准数据集生成 (`scripts/generate_procedural_benchmark.py`)
+面向导航/SLAM/三维重建/强化学习泛化评测，支持按 **7 套结构模板 × 3 档难度 (`easy`/`medium`/`hard`)** 批量生成并自动划分 `train`/`val`/`test`（校验 100% 场景唯一性与跨划分零泄露）：
+```bash
+bash scripts/run_usd_python.sh scripts/generate_procedural_benchmark.py   --output outputs/procedural-benchmark-v1   --seeds-per-cell 2   --dynamic-target
+```
 
 ### 3.2 接入大模型自由长文本模式（DeepSeek / 通义千问 / OpenAI / Ollama）
 

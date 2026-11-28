@@ -11,6 +11,7 @@ from pathlib import Path
 
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdShade, UsdUtils
 
+from .asset_resolver import CONCEPT_MACROS, ZH_TO_EN_HINTS, resolve_unknown_term
 from .g1_parametric_assets import G1_FAMILIES, build_g1_members, compose_g1_assembly
 from .underwater_environment import add_underwater_ecology, add_underwater_environment
 
@@ -30,6 +31,16 @@ CN_NUMBERS = {
 # Ordered keyword rules: longer/more specific phrases first.
 KEYWORD_TO_ASSET = (
     # G1 parametric underwater structures
+    ('水下洞穴', 'g1_underwater_cave'),
+    ('岩石隧道', 'g1_underwater_cave'),
+    ('洞穴', 'g1_underwater_cave'),
+    ('溶洞', 'g1_underwater_cave'),
+    ('岩洞', 'g1_underwater_cave'),
+    ('大坝水闸', 'g1_dam_sluice'),
+    ('混凝土墙', 'g1_dam_sluice'),
+    ('桩基群', 'g1_dam_sluice'),
+    ('大坝', 'g1_dam_sluice'),
+    ('水闸', 'g1_dam_sluice'),
     ('人工鱼礁', 'g1_artificial_reef'),
     ('镂空鱼礁', 'g1_artificial_reef'),
     ('鱼礁', 'g1_artificial_reef'),
@@ -75,6 +86,11 @@ KEYWORD_TO_ASSET = (
     ('长管', 'pipe_straight_long'),
     ('管道', 'pipeline_chain'),
     # English keywords
+    ('underwater cave', 'g1_underwater_cave'),
+    ('cave', 'g1_underwater_cave'),
+    ('dam sluice', 'g1_dam_sluice'),
+    ('dam', 'g1_dam_sluice'),
+    ('sluice', 'g1_dam_sluice'),
     ('artificial reef', 'g1_artificial_reef'),
     ('jacket', 'g1_jacket'),
     ('culvert', 'g1_culvert'),
@@ -99,7 +115,7 @@ KEYWORD_TO_ASSET = (
 )
 
 ZONE_PATTERNS = (
-    ('behind_portal', ('门架后方', '门洞后方', '穿过门架', '门架后面', '涵洞后方', 'behind portal', 'behind culvert')),
+    ('behind_portal', ('门架后方', '门洞后方', '穿过门架', '门架后面', '涵洞后方', '洞穴后方', '水闸后方', 'behind portal', 'behind culvert', 'behind cave', 'behind dam')),
     ('left', ('左侧', '左边', '左前方', '北侧', 'on the left', 'left side')),
     ('right', ('右侧', '右边', '右前方', '南侧', 'on the right', 'right side')),
     ('center', ('中央', '中间', '正前方', 'center', 'middle')),
@@ -202,8 +218,14 @@ def _detect_count(clause, keyword):
     return 1
 
 
-def parse_scene_text(prompt, seed=42):
-    """Parse a Chinese/English underwater scene description into a structured SceneSpec dict."""
+def parse_scene_text(prompt, seed=42, registry=None, *, allow_online_fetch=False, download_root=None):
+    """Parse a Chinese/English underwater scene description into a structured SceneSpec dict.
+
+    Supports:
+    - Fixed & dynamic local catalog keywords (tags_zh / tags_en)
+    - Abstract concept macros (e.g. '水下垃圾', '沉船杂物', '海洋工程')
+    - Out-of-vocabulary objects via 3-tier asset_resolver (online CC0 fetch or procedural proxy fallback)
+    """
     text = prompt.strip()
     if not text:
         raise ValueError('Empty scene description prompt')
@@ -230,6 +252,24 @@ def parse_scene_text(prompt, seed=42):
     else:
         water_preset = 'coastal'
 
+    # Detect global density / irregularity / size-variation cues
+    is_dense_scatter = any(k in lowered_all for k in (
+        '一片', '垃圾带', '大量', '许多', '若干', '多根', '多个', '分布不规则', '不同尺寸', '不同颜色', '散落', 'scattered',
+    ))
+    vary_scale = any(k in lowered_all for k in ('不同尺寸', '大小不一', '粗细不同', 'varied size'))
+    default_multi_count = 4 if is_dense_scatter else 1
+
+    # Build combined keyword list: fixed keywords + dynamic catalog tags (longer phrases first)
+    dynamic_pairs = list(KEYWORD_TO_ASSET)
+    if registry is not None:
+        known_kws = {kw.lower() for kw, _ in dynamic_pairs}
+        for aid, info in registry.get('assets', {}).items():
+            for tag in info.get('tags_zh', []) + info.get('tags_en', []):
+                if tag and tag.lower() not in known_kws:
+                    dynamic_pairs.append((tag, aid))
+                    known_kws.add(tag.lower())
+    dynamic_pairs.sort(key=lambda pair: len(pair[0]), reverse=True)
+
     clauses = [c.strip() for c in re.split(r'[，。；,;、\n]+', text) if c.strip()]
 
     items = []
@@ -245,19 +285,48 @@ def parse_scene_text(prompt, seed=42):
         if zone == 'behind_portal':
             for cue in ZONE_PATTERNS[0][1]:
                 remaining = re.sub(re.escape(cue), ' ', remaining, flags=re.IGNORECASE)
-        matched_in_clause = []
-        for keyword, asset_id in KEYWORD_TO_ASSET:
-            if keyword.lower() in remaining.lower():
-                count = _detect_count(remaining, keyword)
-                remaining = re.sub(re.escape(keyword), ' ', remaining, flags=re.IGNORECASE)
-                matched_in_clause.append((asset_id, count, keyword))
 
-        for asset_id, count, keyword in matched_in_clause:
+        matched_in_clause = []
+        # 1. Abstract concept macros (e.g. "水下垃圾" / "塑料垃圾带")
+        for macro, macro_ids in sorted(CONCEPT_MACROS.items(), key=lambda kv: len(kv[0]), reverse=True):
+            if macro.lower() in remaining.lower():
+                remaining = re.sub(re.escape(macro), ' ', remaining, flags=re.IGNORECASE)
+                for mid in macro_ids:
+                    matched_in_clause.append((mid, max(2, default_multi_count // 2), macro, 'scattered'))
+
+        # 2. Direct & dynamic local catalog keywords
+        for keyword, asset_id in dynamic_pairs:
+            if keyword.lower() in remaining.lower():
+                explicit_count = _detect_count(remaining, keyword)
+                count = explicit_count if explicit_count > 1 else (
+                    default_multi_count if (is_dense_scatter and asset_id not in (
+                        'portal_frame', 'pipeline_chain', 'rock_outcrop_coastal',
+                    ) and asset_id not in G1_FAMILIES) else 1
+                )
+                remaining = re.sub(re.escape(keyword), ' ', remaining, flags=re.IGNORECASE)
+                matched_in_clause.append((asset_id, count, keyword, 'scattered' if is_dense_scatter and pattern == 'single' else pattern))
+
+        # 3. Out-of-vocabulary objects (resolved via Tier 2 Poly Haven CC0 or Tier 3 procedural proxy!)
+        if registry is not None:
+            for oov_kw in sorted(ZH_TO_EN_HINTS, key=len, reverse=True):
+                if oov_kw in remaining:
+                    explicit_count = _detect_count(remaining, oov_kw)
+                    count = explicit_count if explicit_count > 1 else default_multi_count
+                    remaining = remaining.replace(oov_kw, ' ')
+                    resolved = resolve_unknown_term(
+                        oov_kw,
+                        registry,
+                        allow_online_fetch=allow_online_fetch,
+                        download_root=download_root,
+                    )
+                    for aid in resolved['asset_ids']:
+                        matched_in_clause.append((aid, count, f"{oov_kw}({resolved['tier']})", 'scattered' if is_dense_scatter and pattern == 'single' else pattern))
+
+        for asset_id, count, keyword, item_pat in matched_in_clause:
             role = 'structure'
             if is_target_clause and asset_id not in (
                 'portal_frame', 'pipeline_chain', 'rock_outcrop_coastal',
-                'g1_artificial_reef', 'g1_jacket', 'g1_culvert', 'g1_suspended_lines',
-            ):
+            ) and asset_id not in G1_FAMILIES:
                 if seen_targets == 0:
                     role = 'target'
                     seen_targets += 1
@@ -266,9 +335,10 @@ def parse_scene_text(prompt, seed=42):
                 'asset_id': asset_id,
                 'count': min(count, 6),
                 'zone': zone,
-                'pattern': 'around' if around_anchor else pattern,
+                'pattern': 'around' if around_anchor else item_pat,
                 'anchor_asset_id': around_anchor,
                 'role': role,
+                'scale_range': [0.7, 1.45] if (vary_scale and role != 'target') else [1.0, 1.0],
                 'matched_keyword': keyword,
                 'source_clause': clause,
             }
@@ -290,6 +360,32 @@ def parse_scene_text(prompt, seed=42):
                 'source_clause': it['source_clause'],
             })
             existing_ids.add(anc)
+
+    if not items and registry is not None:
+        # Universal offline fallback: extract candidate phrases from clauses and create procedural proxies
+        stop_words = ('生成', '一处', '一个', '一些', '废弃', '海底', '水下', '区域', '场景', '旁边', '周围', '散落着', '散落', '部分', '多根', '多个', '弯曲', '交错', '断裂', '的', '和', '与', '以及', '着', '在', '上', '中')
+        extracted = []
+        for clause in clauses:
+            cleaned = clause
+            for sw in stop_words:
+                cleaned = cleaned.replace(sw, ' ')
+            for tok in re.split(r'\s+', cleaned):
+                tok = tok.strip()
+                if len(tok) >= 2 and tok not in extracted:
+                    extracted.append(tok)
+        for tok in extracted[:4]:
+            resolved = resolve_unknown_term(tok, registry, allow_online_fetch=allow_online_fetch, download_root=download_root)
+            for aid in resolved['asset_ids']:
+                items.append({
+                    'asset_id': aid,
+                    'count': 1,
+                    'zone': 'any',
+                    'pattern': 'scattered',
+                    'anchor_asset_id': None,
+                    'role': 'structure',
+                    'matched_keyword': f"{tok}({resolved['tier']})",
+                    'source_clause': text[:80],
+                })
 
     if not items:
         raise ValueError('No recognizable underwater assets found in prompt: ' + text)
@@ -536,8 +632,8 @@ def solve_layout(spec, registry):
                 placed = False
                 for attempt in range(180):
                     search_zone = zone if attempt < 110 else 'any'
-                    # Culvert & suspended_lines face +X for swim-through!
-                    if aid in ('g1_culvert', 'g1_suspended_lines') and search_zone in ('center', 'any') and attempt < 25:
+                    # Culvert, cave, dam sluice & suspended_lines face +X for swim-through!
+                    if aid in ('g1_culvert', 'g1_suspended_lines', 'g1_underwater_cave', 'g1_dam_sluice') and search_zone in ('center', 'any') and attempt < 25:
                         px = rng.uniform(-1.5, 2.5)
                         py = rng.uniform(-0.8, 0.8) if search_zone == 'center' else rng.uniform(-half_d + hy + 0.8, half_d - hy - 0.8)
                     else:
@@ -563,7 +659,7 @@ def solve_layout(spec, registry):
                     occupied_boxes.extend(world_obs)
                     all_boxes.append(foot_box)
                     anchor_centers.setdefault(aid, (px, py, max(hx, hy)))
-                    if aid == 'g1_culvert' and portal_x is None:
+                    if aid in ('g1_culvert', 'g1_underwater_cave', 'g1_dam_sluice') and portal_x is None:
                         portal_x = px + hx
                     placed = True
                     break
@@ -698,8 +794,10 @@ def solve_layout(spec, registry):
             continue
 
         # Default / SCATTERED single or multi-instance placement
+        scale_lo, scale_hi = item.get('scale_range', [1.0, 1.0])
         for _ in range(count):
             placed = False
+            inst_scale = round(rng.uniform(scale_lo, scale_hi), 3) if scale_hi > scale_lo else 1.0
             for attempt in range(220):
                 if role == 'target':
                     yaw = 0.0
@@ -707,7 +805,7 @@ def solve_layout(spec, registry):
                     yaw = round(rng.uniform(-180.0, 180.0), 1)
                 else:
                     yaw = round(rng.uniform(-45.0, 45.0), 1)
-                hx, hy = _rotated_half_extents_xy(sz[0], sz[1], yaw)
+                hx, hy = _rotated_half_extents_xy(sz[0] * inst_scale, sz[1] * inst_scale, yaw)
                 search_zone = zone if attempt < 120 else 'any'
                 xmin, xmax, ymin, ymax = _zone_bounds(search_zone, half_w, half_d, hx + 0.5, hy + 0.5, portal_x)
                 px = rng.uniform(xmin, xmax)
@@ -723,6 +821,7 @@ def solve_layout(spec, registry):
                         'asset_id': aid,
                         'position': [round(px, 4), round(py, 4), ground_z(px, py)],
                         'yaw_deg': yaw,
+                        'scale': inst_scale,
                         'role': 'target',
                         'chain_group': None,
                         'pattern': pattern,
@@ -735,6 +834,7 @@ def solve_layout(spec, registry):
                         'asset_id': aid,
                         'position': [round(px, 4), round(py, 4), ground_z(px, py)],
                         'yaw_deg': yaw,
+                        'scale': inst_scale,
                         'role': 'structure',
                         'chain_group': None,
                         'pattern': pattern,
@@ -846,7 +946,7 @@ def _build_seabed_layer(seabed_stage, seabed_cfg, sand_mat, directory):
         UsdPhysics.CollisionAPI.Apply(slab.GetPrim()).CreateCollisionEnabledAttr(True)
 
 
-def compose_scene_from_layout(directory, robot_asset, registry, layout):
+def compose_scene_from_layout(directory, robot_asset, registry, layout, *, dynamic_target=False):
     """Export a solved layout into a 7-layer standard underwater USD scene + robot-free environment_only.usda."""
     directory = Path(directory)
     robot_asset = Path(robot_asset).resolve() if robot_asset is not None else None
@@ -883,9 +983,16 @@ def compose_scene_from_layout(directory, robot_asset, registry, layout):
         xform.AddTranslateOp().Set(Gf.Vec3d(*entry['position']))
         if abs(entry['yaw_deg']) > 1e-9:
             xform.AddRotateZOp().Set(float(entry['yaw_deg']))
+        inst_scale = float(entry.get('scale', 1.0))
+        if abs(inst_scale - 1.0) > 1e-6:
+            xform.AddScaleOp().Set(Gf.Vec3f(inst_scale, inst_scale, inst_scale))
         if entry['role'] == 'target':
             xform.GetPrim().CreateAttribute('scene:split', Sdf.ValueTypeNames.String).Set('text_generated_development_cc0')
             xform.GetPrim().CreateAttribute('scene:targetAssetId', Sdf.ValueTypeNames.String).Set(entry['asset_id'])
+            if dynamic_target:
+                UsdPhysics.RigidBodyAPI.Apply(xform.GetPrim()).CreateRigidBodyEnabledAttr(True)
+                UsdPhysics.MassAPI.Apply(xform.GetPrim()).CreateMassAttr(1.2)
+                xform.GetPrim().CreateAttribute('scene:graspDynamic', Sdf.ValueTypeNames.Bool).Set(True)
 
     # G1 parametric assemblies
     for g1_entry in layout.get('g1_placements', []):

@@ -1,6 +1,7 @@
 """Generate a verified 7-layer underwater USD scene from free-form text (LLM or rule parser) or SceneSpec JSON."""
 
 import argparse
+import datetime
 import json
 import subprocess
 from pathlib import Path
@@ -108,14 +109,23 @@ def main():
     parser.add_argument('--api-key', type=str, default=None, help='LLM API key (or set LLM_API_KEY/DEEPSEEK_API_KEY/OPENAI_API_KEY)')
     parser.add_argument('--pack-dir', type=Path, default=ROOT / 'assets/converted/polyhaven-pack-20261128-v1')
     parser.add_argument('--seed', type=int, default=42)
-    parser.add_argument('--output', type=Path, required=True, help='New output directory for scene and reports')
+    parser.add_argument('--output', type=Path, default=None, help='New output directory (auto-timestamped under outputs/ if omitted)')
     parser.add_argument('--preview', action='store_true', help='Save a CPU 2D layout + A* path PNG')
     parser.add_argument('--no-robot', action='store_true', help='Do not reference local BlueROVHeavy (portable environment-only mode)')
+    parser.add_argument('--dynamic-target', action='store_true', help='Enable RigidBodyAPI + MassAPI on Target001 for grasping/manipulation tasks')
+    parser.add_argument('--open', dest='open_gui', action='store_true', help='Open generated scene in Isaac Sim GUI immediately after build')
     parser.add_argument('--render-isaac', action='store_true', help='Also run headless Isaac Sim RTX 3-view render (GPU)')
     parser.add_argument('--capture-oceansim', action='store_true', help='Also run OceanSim 3-water camera + imaging sonar (GPU)')
     args = parser.parse_args()
 
-    if args.output.exists():
+    if args.output is None:
+        stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+        args.output = ROOT / 'outputs' / f'scene-{stamp}'
+        suffix = 1
+        while args.output.exists():
+            args.output = ROOT / 'outputs' / f'scene-{stamp}-{suffix}'
+            suffix += 1
+    elif args.output.exists():
         parser.error('Output directory already exists; choose a new directory: ' + str(args.output))
 
     registry = load_asset_registry(args.pack_dir)
@@ -143,7 +153,7 @@ def main():
             if Path(heavy['asset']).is_file():
                 robot_usd = heavy['asset']
 
-    scene_path = compose_scene_from_layout(args.output, robot_usd, registry, layout)
+    scene_path = compose_scene_from_layout(args.output, robot_usd, registry, layout, dynamic_target=args.dynamic_target)
     verification = verify_generated_scene(scene_path, layout)
     verification['planner_meta'] = spec.get('planner_meta', {'mode': 'spec_file'})
     verification['water_preset'] = spec.get('water_preset', 'coastal')
@@ -176,6 +186,9 @@ def main():
 
     (args.output / 'verification.json').write_text(json.dumps(verification, indent=2, ensure_ascii=False) + '\n')
     print(json.dumps(verification, indent=2, ensure_ascii=False))
+
+    if args.open_gui:
+        subprocess.run(['bash', str(ROOT / 'scripts/open_in_isaac.sh'), str(args.output)], check=True)
 
 
 if __name__ == '__main__':

@@ -6,6 +6,7 @@ import re
 import urllib.error
 import urllib.request
 
+from .asset_resolver import resolve_unknown_term
 from .g1_parametric_assets import G1_FAMILIES
 from .text_to_scene import (
     VERSION as BASE_VERSION,
@@ -127,9 +128,10 @@ def _resolve_asset_id(candidate, registry):
     if candidate in valid_ids:
         return candidate
     low = str(candidate or '').strip().lower()
+    low_tokens = set(re.split(r'[\s_\-/]+', low))
     for item in summaries:
         tags = [t.lower() for t in item['tags_zh'] + item['tags_en'] + [item['id']]]
-        if any(low in t or t in low for t in tags if t):
+        if any(low == t or (t in low_tokens and len(t) >= 2) for t in tags if t):
             return item['id']
     return None
 
@@ -161,7 +163,12 @@ def validate_and_normalize_spec(raw_spec, prompt, registry, seed=42, planner_met
     for idx, item in enumerate(raw_items):
         if not isinstance(item, dict):
             continue
-        aid = _resolve_asset_id(item.get('asset_id'), registry)
+        raw_aid = item.get('asset_id')
+        aid = _resolve_asset_id(raw_aid, registry)
+        if aid is None and raw_aid:
+            # Universal fallback: never silently drop an unknown object requested by LLM!
+            resolved = resolve_unknown_term(str(raw_aid), registry, allow_online_fetch=False)
+            aid = resolved['asset_ids'][0] if resolved['asset_ids'] else None
         if aid is None:
             continue
         count = max(1, min(6, int(item.get('count', 1))))
@@ -342,7 +349,7 @@ def plan_scene_with_llm(
         raise ValueError('planner mode must be auto, llm, or rule')
 
     if mode == 'rule':
-        spec = parse_scene_text(prompt, seed=seed)
+        spec = parse_scene_text(prompt, seed=seed, registry=registry)
         spec['planner_meta'] = {'mode': 'rule'}
         return spec
 
@@ -357,7 +364,7 @@ def plan_scene_with_llm(
                 'Set LLM_API_KEY / DEEPSEEK_API_KEY / DASHSCOPE_API_KEY / OPENAI_API_KEY, '
                 'or pass --base-url http://localhost:11434/v1 for local Ollama.'
             )
-        spec = parse_scene_text(prompt, seed=seed)
+        spec = parse_scene_text(prompt, seed=seed, registry=registry)
         spec['planner_meta'] = {'mode': 'rule_fallback', 'reason': 'no_llm_credentials'}
         return spec
 

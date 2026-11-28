@@ -1,13 +1,14 @@
-"""Parametric G1 underwater structure assemblies (reef, jacket, culvert, suspended lines) for unified USD scenes."""
+"""Parametric G1 underwater structure assemblies (reef, jacket, culvert, suspended lines, rocky cave, dam/sluice)."""
 
 import itertools
 import math
-import os
 import random
 from pathlib import Path
 
+import numpy as np
 from pxr import Gf, Sdf, UsdGeom, UsdPhysics, UsdShade
 
+from .acoustic_mesh import compute_vertex_normals
 from .g1 import member
 from .g1_shells import panel
 
@@ -28,6 +29,7 @@ G1_FAMILIES = {
         'color_rgb': (0.48, 0.50, 0.46),
         'roughness': 0.85,
         'metallic': 0.05,
+        'acoustic_reflectivity': 0.72,
     },
     'g1_jacket': {
         'id': 'g1_jacket',
@@ -41,6 +43,7 @@ G1_FAMILIES = {
         'color_rgb': (0.28, 0.42, 0.48),
         'roughness': 0.55,
         'metallic': 0.45,
+        'acoustic_reflectivity': 0.92,
     },
     'g1_culvert': {
         'id': 'g1_culvert',
@@ -54,6 +57,7 @@ G1_FAMILIES = {
         'color_rgb': (0.52, 0.53, 0.50),
         'roughness': 0.90,
         'metallic': 0.0,
+        'acoustic_reflectivity': 0.74,
     },
     'g1_suspended_lines': {
         'id': 'g1_suspended_lines',
@@ -75,12 +79,41 @@ G1_FAMILIES = {
         'color_rgb': (0.34, 0.38, 0.26),
         'roughness': 0.80,
         'metallic': 0.05,
+        'acoustic_reflectivity': 0.55,
+    },
+    'g1_underwater_cave': {
+        'id': 'g1_underwater_cave',
+        'family': 'underwater_cave',
+        'category': 'g1_parametric_structure',
+        'placement_rule': 'seabed_grounded',
+        'tags_zh': ['洞穴', '水下洞穴', '溶洞', '岩洞', '岩石隧道'],
+        'tags_en': ['underwater_cave', 'cave', 'rock_tunnel', 'cavern'],
+        'params': {'length_m': 7.2, 'inner_width_m': 3.6, 'inner_height_m': 3.0, 'wall_thickness_m': 0.85, 'relief_m': 0.32},
+        'footprint_m': [7.2, 5.3, 3.85],
+        'color_rgb': (0.20, 0.23, 0.22),
+        'roughness': 0.92,
+        'metallic': 0.02,
+        'acoustic_reflectivity': 0.80,
+    },
+    'g1_dam_sluice': {
+        'id': 'g1_dam_sluice',
+        'family': 'dam_sluice',
+        'category': 'g1_parametric_structure',
+        'placement_rule': 'seabed_grounded',
+        'tags_zh': ['大坝', '水闸', '大坝水闸', '混凝土墙', '闸门', '桩基群'],
+        'tags_en': ['dam', 'sluice', 'dam_sluice', 'concrete_wall', 'piles'],
+        'params': {'wall_width_m': 7.6, 'wall_height_m': 3.8, 'wall_thickness_m': 0.7, 'gate_width_m': 2.6, 'gate_height_m': 2.4},
+        'footprint_m': [3.4, 7.6, 3.8],
+        'color_rgb': (0.46, 0.48, 0.46),
+        'roughness': 0.88,
+        'metallic': 0.04,
+        'acoustic_reflectivity': 0.78,
     },
 }
 
 
 def build_g1_members(asset_id, seed=42):
-    """Return (members_list, local_obstacle_boxes_xy) reusing G1 member/panel math."""
+    """Return (members_list, local_obstacle_boxes_xy) for all G1 parametric structures."""
     spec = G1_FAMILIES[asset_id]
     p = spec['params']
     family = spec['family']
@@ -97,7 +130,6 @@ def build_g1_members(asset_id, seed=42):
         for a, b in itertools.combinations(range(8), 2):
             if sum(x != y for x, y in zip(nodes[a], nodes[b])) == 1:
                 parts.append(member(f'reef_{len(parts):02d}', nodes[a], nodes[b], w, 'reef_frame'))
-        # 4 vertical corner posts are the actual 2D obstacles (hollow center is open!)
         for sx, sy in itertools.product((-half, half), (-half, half)):
             obstacle_boxes.append((sx - w, sy - w, sx + w, sy + w))
 
@@ -119,7 +151,6 @@ def build_g1_members(asset_id, seed=42):
                 parts.append(member(f'leg_{len(parts):02d}', nodes[(level, corner)], nodes[(level + 1, corner)], w, 'leg'))
                 first, second = (corner, (corner + 1) % 4) if level % 2 == 0 else ((corner + 1) % 4, corner)
                 parts.append(member(f'brace_{len(parts):02d}', nodes[(level, first)], nodes[(level + 1, second)], w, 'brace'))
-        # Jacket is a braced 3D structure -> block its footprint in 2D A* so ROV navigates cleanly around it
         obstacle_boxes.append((-half - w, -half - w, half + w, half + w))
 
     elif family == 'culvert':
@@ -133,7 +164,6 @@ def build_g1_members(asset_id, seed=42):
         for sign, name in ((-1, 'left_wall'), (1, 'right_wall')):
             wy = sign * 0.5 * (width + t)
             parts.append(panel(name, family, [0.0, wy, t + 0.5 * height], [length, t, height + t], 'wall'))
-            # Only the two side walls block 2D motion; the center tunnel is open!
             obstacle_boxes.append((-0.5 * length, wy - 0.5 * t, 0.5 * length, wy + 0.5 * t))
 
     elif family == 'suspended_lines':
@@ -168,10 +198,43 @@ def build_g1_members(asset_id, seed=42):
                     ]
                     parts.append(member(f'rope_{len(parts):02d}', prev, cur, rw, 'static_line'))
                     prev = cur
-                # Hanging line occupies a small column along the row; center aisle stays open!
                 obstacle_boxes.append((x - 0.25, y - 0.25, x + 0.25, y + 0.25))
         for i in (0, len(xs) - 1):
             parts.append(member(f'cross_{len(parts):02d}', nodes[(0, i)], nodes[(1, i)], 0.16, 'cross_rail'))
+
+    elif family == 'underwater_cave':
+        # Enclosed rocky arch cave: left & right rock walls block 2D A*, center 3.6m tunnel stays open!
+        length = p['length_m']
+        iw = p['inner_width_m']
+        wt = p['wall_thickness_m']
+        for sign in (-1, 1):
+            y0 = sign * (0.5 * iw)
+            y1 = sign * (0.5 * iw + wt)
+            obstacle_boxes.append((-0.5 * length, min(y0, y1), 0.5 * length, max(y0, y1)))
+        # Mesh-based geometry is emitted directly in compose_g1_assembly; return sentinel descriptor
+        parts = [{'id': 'cave_arch_mesh', 'structural_role': 'rock_cave_arch'}]
+
+    elif family == 'dam_sluice':
+        # Concrete dam wall with passable 2.6m central sluice opening + 4 front piles!
+        ww = p['wall_width_m']
+        wh = p['wall_height_m']
+        wt = p['wall_thickness_m']
+        gw = p['gate_width_m']
+        gh = p['gate_height_m']
+        side_w = 0.5 * (ww - gw)
+        # Left & right dam walls (block 2D A*)
+        for sign, name in ((-1, 'dam_wall_right'), (1, 'dam_wall_left')):
+            wy = sign * (0.5 * gw + 0.5 * side_w)
+            parts.append(panel(name, family, [0.0, wy, 0.5 * wh], [wt, side_w, wh], 'concrete_wall'))
+            obstacle_boxes.append((-0.5 * wt, wy - 0.5 * side_w, 0.5 * wt, wy + 0.5 * side_w))
+        # Upper sluice lintel above the 2.4m tall opening (ROV flies under it!)
+        lintel_h = wh - gh
+        parts.append(panel('sluice_lintel', family, [0.0, 0.0, gh + 0.5 * lintel_h], [wt, gw + 0.2, lintel_h], 'sluice_lintel'))
+        # 4 concrete piles in front of the dam (2 on each side of the central channel, leaving 3.0m clear aisle)
+        for ix, px in enumerate((-1.4, -0.8)):
+            for sy, sname in ((-2.2, 'R'), (2.2, 'L')):
+                parts.append(panel(f'pile_{ix}_{sname}', family, [px, sy, 0.5 * (wh - 0.4)], [0.36, 0.36, wh - 0.4], 'dam_pile'))
+                obstacle_boxes.append((px - 0.20, sy - 0.20, px + 0.20, sy + 0.20))
     else:
         raise ValueError('Unsupported G1 family: ' + str(family))
 
@@ -195,8 +258,102 @@ def _define_g1_material(stage, scope_path, name, color_rgb, roughness, metallic)
     return mat
 
 
+def _build_rocky_cave_mesh(stage, prim_path, params, seed, mat):
+    """Build a high-relief 3D displaced rocky cave arch mesh (rich vertex detail for realistic sonar echoes!)."""
+    length = float(params['length_m'])
+    ry = 0.5 * float(params['inner_width_m'])
+    rz = float(params['inner_height_m'])
+    wt = float(params['wall_thickness_m'])
+    relief = float(params['relief_m'])
+    phase = (int(seed) % 97) * 0.13
+
+    nx, ntheta = 36, 26  # ~3,500+ triangles: rich rocky relief for sonar, fast for ray-tracing!
+    xs = np.linspace(-0.5 * length, 0.5 * length, nx)
+    thetas = np.linspace(0.0, math.pi, ntheta)
+
+    def rock_disp(x, th, scale=1.0):
+        return scale * relief * (
+            0.50 * math.sin(1.4 * x + 3.0 * th + phase) * math.cos(0.9 * x - 2.0 * th)
+            + 0.30 * math.sin(2.9 * x - 5.0 * th + 1.7 * phase)
+            + 0.20 * math.cos(4.3 * x + 7.0 * th)
+        )
+
+    pts = []
+    # Inner shell (0 .. nx*ntheta-1) and outer shell (nx*ntheta .. 2*nx*ntheta-1)
+    for shell_idx in range(2):
+        for x in xs:
+            for th in thetas:
+                # Taper relief to 0 near floor contact (th=0, pi) so cave sits flush on seabed
+                floor_blend = math.sin(th) ** 0.5
+                d_in = rock_disp(x, th, 1.0) * floor_blend
+                d_out = rock_disp(x, th, 1.3) * floor_blend
+                if shell_idx == 0:
+                    y = (ry + d_in) * math.cos(th)
+                    z = max(0.0, (rz + d_in) * math.sin(th))
+                else:
+                    y = (ry + wt + d_out) * math.cos(th)
+                    z = max(0.0, (rz + wt + d_out) * math.sin(th))
+                pts.append([x, y, z])
+
+    pts_np = np.asarray(pts, dtype=np.float64)
+    tris = []
+    stride = nx * ntheta
+
+    # Inner arch faces (normals pointing inward into cave)
+    for ix in range(nx - 1):
+        for it in range(ntheta - 1):
+            a = ix * ntheta + it
+            b = (ix + 1) * ntheta + it
+            c = (ix + 1) * ntheta + (it + 1)
+            d = ix * ntheta + (it + 1)
+            tris.append([a, c, b])
+            tris.append([a, d, c])
+
+    # Outer arch faces (normals pointing outward)
+    for ix in range(nx - 1):
+        for it in range(ntheta - 1):
+            a = stride + ix * ntheta + it
+            b = stride + (ix + 1) * ntheta + it
+            c = stride + (ix + 1) * ntheta + (it + 1)
+            d = stride + ix * ntheta + (it + 1)
+            tris.append([a, b, c])
+            tris.append([a, c, d])
+
+    # Stitch front & back arch rims (ix = 0 and ix = nx - 1)
+    for ix, flip in ((0, False), (nx - 1, True)):
+        for it in range(ntheta - 1):
+            i0 = ix * ntheta + it
+            i1 = ix * ntheta + it + 1
+            o0 = stride + i0
+            o1 = stride + i1
+            if flip:
+                tris.extend([[i0, o0, o1], [i0, o1, i1]])
+            else:
+                tris.extend([[i0, o1, o0], [i0, i1, o1]])
+
+    tris_np = np.asarray(tris, dtype=np.int32)
+    normals = compute_vertex_normals(pts_np, tris_np)
+
+    mesh = UsdGeom.Mesh.Define(stage, prim_path)
+    usd_pts = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in pts_np]
+    usd_nrm = [Gf.Vec3f(float(n[0]), float(n[1]), float(n[2])) for n in normals]
+    mesh.CreatePointsAttr(usd_pts)
+    mesh.CreateFaceVertexCountsAttr([3] * len(tris_np))
+    mesh.CreateFaceVertexIndicesAttr(tris_np.reshape(-1).tolist())
+    mesh.CreateNormalsAttr(usd_nrm)
+    mesh.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+    mesh.CreateDoubleSidedAttr(True)
+    mesh.CreateSubdivisionSchemeAttr('none')
+    mesh.CreateExtentAttr(UsdGeom.PointBased.ComputeExtent(usd_pts))
+    UsdPhysics.CollisionAPI.Apply(mesh.GetPrim()).CreateCollisionEnabledAttr(True)
+    UsdPhysics.MeshCollisionAPI.Apply(mesh.GetPrim()).CreateApproximationAttr('none')
+    UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(mat)
+    mesh.GetPrim().CreateAttribute('g1:role', Sdf.ValueTypeNames.String).Set('rock_cave_arch')
+    return len(tris_np)
+
+
 def compose_g1_assembly(stage, prim_path, asset_id, position_xyz, yaw_deg, seed):
-    """Write a parametric G1 multi-member assembly into `stage` with per-member colliders (no solid outer box)."""
+    """Write a parametric G1 assembly into `stage` with per-member colliders (no solid outer parent box)."""
     spec = G1_FAMILIES[asset_id]
     members, _ = build_g1_members(asset_id, seed=seed)
 
@@ -207,7 +364,7 @@ def compose_g1_assembly(stage, prim_path, asset_id, position_xyz, yaw_deg, seed)
     root_prim = root.GetPrim()
     root_prim.CreateAttribute('asset:id', Sdf.ValueTypeNames.String).Set(asset_id)
     root_prim.CreateAttribute('asset:category', Sdf.ValueTypeNames.String).Set('g1_parametric_structure')
-    root_prim.CreateAttribute('asset:memberCount', Sdf.ValueTypeNames.Int).Set(len(members))
+    root_prim.CreateAttribute('acoustic:reflectivity', Sdf.ValueTypeNames.Float).Set(float(spec.get('acoustic_reflectivity', 0.75)))
 
     mat = _define_g1_material(
         stage,
@@ -218,6 +375,13 @@ def compose_g1_assembly(stage, prim_path, asset_id, position_xyz, yaw_deg, seed)
         spec['metallic'],
     )
 
+    if spec['family'] == 'underwater_cave':
+        tris = _build_rocky_cave_mesh(stage, f'{prim_path}/CaveRockArch', spec['params'], seed, mat)
+        root_prim.CreateAttribute('asset:memberCount', Sdf.ValueTypeNames.Int).Set(1)
+        root_prim.CreateAttribute('asset:triangleCount', Sdf.ValueTypeNames.Int).Set(int(tris))
+        return 1
+
+    root_prim.CreateAttribute('asset:memberCount', Sdf.ValueTypeNames.Int).Set(len(members))
     for item in members:
         m_path = f"{prim_path}/{item['id']}"
         cube = UsdGeom.Cube.Define(stage, m_path)
