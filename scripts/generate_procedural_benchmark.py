@@ -109,7 +109,28 @@ def build_procedural_spec(template, difficulty, water_preset, seed):
             {'asset_id': 'lifebuoy', 'count': 1, 'zone': 'far', 'pattern': 'single', 'anchor_asset_id': None, 'role': 'target'},
         ]
 
-    # Add difficulty-scaled extra clutter on medium/hard
+    # Add difficulty-scaled extra clutter & navigation-corridor slalom obstacles on medium/hard
+    # so both object count AND A* detour ratio scale monotonically (easy < medium < hard)
+    if diff_idx >= 1 and template != 'debris_field':
+        items.append({
+            'asset_id': 'wooden_barrel_weathered',
+            'count': 2 if diff_idx == 1 else 3,
+            'zone': 'corridor',
+            'pattern': 'scattered',
+            'anchor_asset_id': None,
+            'role': 'structure',
+            'scale_range': [0.95, 1.15] if diff_idx == 1 else [1.05, 1.25],
+        })
+    if diff_idx == 2:
+        items.append({
+            'asset_id': 'wooden_crate',
+            'count': 2,
+            'zone': 'corridor',
+            'pattern': 'scattered',
+            'anchor_asset_id': None,
+            'role': 'structure',
+            'scale_range': [0.95, 1.15],
+        })
     if extra_props > 0 and template != 'debris_field':
         items.append({
             'asset_id': 'plastic_crate' if template != 'culvert_reef' else 'bleach_bottle',

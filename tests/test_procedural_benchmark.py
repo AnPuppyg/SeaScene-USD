@@ -28,6 +28,15 @@ class ProceduralBenchmarkTest(unittest.TestCase):
                 summary['by_difficulty']['medium']['mean_total_objects'],
                 summary['by_difficulty']['easy']['mean_total_objects'],
             )
+            # Detour ratio controllability check: hard > medium > easy (monotonic!)
+            self.assertGreater(
+                summary['by_difficulty']['hard']['mean_detour_ratio'],
+                summary['by_difficulty']['medium']['mean_detour_ratio'],
+            )
+            self.assertGreater(
+                summary['by_difficulty']['medium']['mean_detour_ratio'],
+                summary['by_difficulty']['easy']['mean_detour_ratio'],
+            )
             self.assertTrue((out / 'dataset_index.json').is_file())
             self.assertTrue((out / 'benchmark_table.csv').is_file())
             self.assertTrue((out / 'benchmark_stats.png').is_file())

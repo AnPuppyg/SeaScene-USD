@@ -1,0 +1,68 @@
+#usda 1.0
+(
+    defaultPrim = "Asset"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "Asset"
+{
+    custom string asset:category = "procedural_proxy"
+    custom string asset:collisionStatus = "conservative_lowpoly_ready"
+    custom string asset:id = "proxy_tire"
+    custom string asset:license = "procedural_cc0"
+    custom string asset:requestedName = "tire"
+    custom string asset:source = "procedural_fallback_proxy"
+
+    def Scope "Looks"
+    {
+        def Material "ProxyMat"
+        {
+            token outputs:surface.connect = </Asset/Looks/ProxyMat/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.14, 0.14, 0.15)
+                float inputs:metallic = 0.05
+                float inputs:roughness = 0.7
+                token outputs:surface
+            }
+        }
+    }
+
+    def Xform "Visual"
+    {
+        def Mesh "ProxyMesh" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            float3[] extent = [(-0.35, -0.35, 0), (0.35, 0.35, 0.25)]
+            int[] faceVertexCounts = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
+            int[] faceVertexIndices = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 1, 2, 6, 1, 6, 5, 3, 0, 4, 3, 4, 7]
+            rel material:binding = </Asset/Looks/ProxyMat>
+            point3f[] points = [(-0.35, -0.35, 0), (0.35, -0.35, 0), (0.35, 0.35, 0), (-0.35, 0.35, 0), (-0.35, -0.35, 0.25), (0.35, -0.35, 0.25), (0.35, 0.35, 0.25), (-0.35, 0.35, 0.25)]
+            uniform token subdivisionScheme = "none"
+        }
+    }
+
+    def Cylinder "Collision" (
+        prepend apiSchemas = ["PhysicsCollisionAPI"]
+    )
+    {
+        uniform token axis = "Z"
+        double height = 0.25
+        bool physics:collisionEnabled = 1
+        uniform token purpose = "guide"
+        double radius = 0.35
+        double3 xformOp:translate = (0, 0, 0.125)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Scope "Acoustic"
+    {
+        custom float acoustic:reflectivity = 0.55
+        custom string acoustic:status = "reflectivity_tagged"
+    }
+}
+

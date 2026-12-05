@@ -1,0 +1,6 @@
+# Pure-CPU Underwater USD Scene Generation & Verification (no Isaac Sim required)
+# Install with: pip install -r requirements.txt
+usd-core>=24.08
+numpy>=1.24
+matplotlib>=3.7
+Pillow>=10.0

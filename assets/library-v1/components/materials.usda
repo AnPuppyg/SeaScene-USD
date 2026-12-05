@@ -1,0 +1,70 @@
+#usda 1.0
+over "Asset"
+{
+    def Scope "Looks"
+    {
+        def Material "Physics" (prepend apiSchemas = ["PhysicsMaterialAPI"])
+        {
+            float physics:staticFriction = 0.6
+            float physics:dynamicFriction = 0.5
+            float physics:restitution = 0
+        }
+        def Material "Steel"
+        {
+            token outputs:surface.connect = </Asset/Looks/Steel/Shader.outputs:surface>
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.16, 0.23, 0.25)
+                float inputs:metallic = 0.7
+                float inputs:roughness = 0.48
+                token outputs:surface
+            }
+        }
+        def Material "Rust"
+        {
+            token outputs:surface.connect = </Asset/Looks/Rust/Shader.outputs:surface>
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.38, 0.16, 0.065)
+                float inputs:metallic = 0.2
+                float inputs:roughness = 0.86
+                token outputs:surface
+            }
+        }
+        def Material "Stone"
+        {
+            token outputs:surface.connect = </Asset/Looks/Stone/Shader.outputs:surface>
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.25, 0.28, 0.22)
+                float inputs:roughness = 0.95
+                token outputs:surface
+            }
+        }
+        def Material "Sand"
+        {
+            token outputs:surface.connect = </Asset/Looks/Sand/Shader.outputs:surface>
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.40, 0.36, 0.23)
+                float inputs:roughness = 0.97
+                token outputs:surface
+            }
+        }
+        def Material "Coral"
+        {
+            token outputs:surface.connect = </Asset/Looks/Coral/Shader.outputs:surface>
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.48, 0.24, 0.18)
+                float inputs:roughness = 0.88
+                token outputs:surface
+            }
+        }
+    }
+}

@@ -137,6 +137,11 @@ def load_asset_registry(pack_dir):
     catalog = json.loads((pack_dir / 'catalog.json').read_text())
     if catalog.get('status') != 'cpu_pack_verified':
         raise ValueError('Asset pack is not cpu_pack_verified: ' + str(pack_dir))
+    for bucket in ('assets', 'materials'):
+        for item in catalog.get(bucket, []):
+            p = Path(item['usd_path'])
+            if not p.is_absolute():
+                item['usd_path'] = str((pack_dir / p).resolve())
     assets = {item['id']: item for item in catalog['assets']}
     materials = {item['id']: item for item in catalog['materials']}
     # Merge G1 parametric underwater structures into the unified registry
@@ -461,6 +466,12 @@ def _zone_bounds(zone, half_w, half_d, margin_x, margin_y, portal_x=None):
         xmin = max(xmin, 1.5)
     elif zone == 'near':
         xmax = min(xmax, -0.5)
+    elif zone == 'corridor':
+        # Central navigation corridor between ROV start and target for difficulty-controlled slalom obstacles
+        xmin = max(xmin, -0.60 * half_w)
+        xmax = min(xmax, 0.55 * half_w)
+        ymin = max(ymin, -2.8)
+        ymax = min(ymax, 2.8)
     elif zone == 'behind_portal' and portal_x is not None:
         xmin = max(xmin, portal_x + 1.2)
         ymin = max(ymin, -2.0)
@@ -481,6 +492,36 @@ def _aabb_overlap(box_a, box_b, pad=0.0):
         and box_a[1] - pad < box_b[3]
         and box_a[3] + pad > box_b[1]
     )
+
+
+def _check_3d_portal_clearance(g1_placements, robot_width_m=0.90, robot_height_m=0.70, margin_m=0.20):
+    """Lightweight 3D clearance check for pass-through G1 structures (cave, dam sluice, culvert)."""
+    req_w = robot_width_m + 2.0 * margin_m
+    req_h = robot_height_m + 2.0 * margin_m
+    checks = []
+    all_passed = True
+    for g in g1_placements:
+        aid = g['asset_id']
+        spec = G1_FAMILIES.get(aid)
+        if not spec:
+            continue
+        params = spec.get('params', {})
+        inner_w = params.get('inner_width_m', params.get('gate_width_m'))
+        inner_h = params.get('inner_height_m', params.get('gate_height_m'))
+        if inner_w is None or inner_h is None:
+            continue
+        ok = (float(inner_w) >= req_w) and (float(inner_h) >= req_h)
+        if not ok:
+            all_passed = False
+        checks.append({
+            'asset_id': aid,
+            'inner_width_m': float(inner_w),
+            'inner_height_m': float(inner_h),
+            'required_width_m': round(req_w, 3),
+            'required_height_m': round(req_h, 3),
+            'passed': ok,
+        })
+    return {'passed': all_passed, 'checked_structures': checks}
 
 
 def _check_2d_reachability(seabed_w, seabed_d, start_xy, goal_xy, obstacle_boxes, robot_radius=0.45, grid_res=0.25):
@@ -852,6 +893,10 @@ def solve_layout(spec, registry):
     if target_placement is None:
         raise RuntimeError('Layout solver produced no target placement')
 
+    clearance_3d = _check_3d_portal_clearance(g1_placements)
+    if not clearance_3d['passed']:
+        raise RuntimeError(f"G1 pass-through structure failed 3D ROV clearance check: {clearance_3d}")
+
     reachability = _check_2d_reachability(
         seabed_w, seabed_d,
         (rov_start[0], rov_start[1]),
@@ -871,6 +916,7 @@ def solve_layout(spec, registry):
         'g1_placements': g1_placements,
         'placements': placements,
         'target': target_placement,
+        'clearance_3d': clearance_3d,
         'reachability': reachability,
     }
 
@@ -1152,6 +1198,7 @@ def verify_generated_scene(scene_path, layout):
         'g1_assembly_count': len(layout.get('g1_placements', [])),
         'g1_member_count': g1_member_total,
         'portal_opening_m': round(portal_opening_m, 3) if portal_opening_m is not None else None,
+        'clearance_3d': layout.get('clearance_3d', {'passed': True, 'checked_structures': []}),
         'reachability': {
             'reachable': layout['reachability']['reachable'],
             'path_length_m': layout['reachability']['path_length_m'],

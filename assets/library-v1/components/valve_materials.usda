@@ -1,0 +1,31 @@
+#usda 1.0
+over "Asset"
+{
+    def Scope "Looks"
+    {
+        def Material "ValvePaint"
+        {
+            token outputs:surface.connect = </Asset/Looks/ValvePaint/Shader.outputs:surface>
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.08,0.32,0.30)
+                float inputs:metallic = 0.35
+                float inputs:roughness = 0.55
+                token outputs:surface
+            }
+        }
+        def Material "Handwheel"
+        {
+            token outputs:surface.connect = </Asset/Looks/Handwheel/Shader.outputs:surface>
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.8,0.24,0.035)
+                float inputs:metallic = 0.25
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+    }
+}

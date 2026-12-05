@@ -1,0 +1,916 @@
+{
+  "version": "polyhaven-asset-pack-0.3.0",
+  "provider": "Poly Haven",
+  "license": "CC0-1.0",
+  "units": "meters",
+  "up_axis": "Z",
+  "pivot_convention": "bottom_center_z0",
+  "assets": [
+    {
+      "id": "rock_outcrop_coastal",
+      "usd_path": "rock_outcrop_coastal.usdc",
+      "usd_relpath": "rock_outcrop_coastal.usdc",
+      "source_asset": "coast_rocks_03",
+      "source_nodes": [
+        "*"
+      ],
+      "category": "terrain_feature",
+      "placement_rule": "seabed_grounded",
+      "tags_zh": [
+        "礁石",
+        "岩石",
+        "岩块",
+        "海底岩石",
+        "障碍物"
+      ],
+      "tags_en": [
+        "rock",
+        "boulder",
+        "reef",
+        "outcrop",
+        "obstacle"
+      ],
+      "scale_applied": 0.14,
+      "rotate_xyz_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "collider_type": "box",
+      "bounds_m": [
+        [
+          -1.4784678903582602,
+          -1.9789292801232392,
+          -1.9500851883202936e-17
+        ],
+        [
+          1.4784678903582602,
+          1.9789292801232392,
+          0.44768336248263096
+        ]
+      ],
+      "size_m": [
+        2.9569357807165204,
+        3.9578585602464784,
+        0.44768336248263096
+      ],
+      "collider_size_m": [
+        2.9569358825683594,
+        3.9578585624694824,
+        0.4476833641529083
+      ],
+      "mesh_primitives": 1,
+      "triangles": 813464,
+      "materials": 1,
+      "sha256": "668cf57ebfd92b84a987698feac3a1c6bac6cd48fe3f5927de5c1675107a4470",
+      "texture_dependencies": [
+        "assets/external/polyhaven-underwater-20261126-v2/coast_rocks_03/textures/coast_rocks_03_arm_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/coast_rocks_03/textures/coast_rocks_03_diff_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/coast_rocks_03/textures/coast_rocks_03_nor_gl_2k.jpg"
+      ],
+      "license": "CC0-1.0",
+      "cpu_reload": "passed"
+    },
+    {
+      "id": "pipe_straight_long",
+      "usd_path": "pipe_straight_long.usdc",
+      "usd_relpath": "pipe_straight_long.usdc",
+      "source_asset": "modular_industrial_pipes_01",
+      "source_nodes": [
+        "modular_industrial_pipes_01_pipe02"
+      ],
+      "category": "industrial_structure",
+      "placement_rule": "seabed_grounded",
+      "tags_zh": [
+        "管道",
+        "直管",
+        "工业管道",
+        "海底管线"
+      ],
+      "tags_en": [
+        "pipe",
+        "pipeline",
+        "straight_pipe",
+        "industrial"
+      ],
+      "scale_applied": 1.0,
+      "rotate_xyz_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "collider_type": "box",
+      "bounds_m": [
+        [
+          -0.9773198068141937,
+          -0.10316049307584785,
+          5.036060857680039e-18
+        ],
+        [
+          0.9773198068141937,
+          0.10316049307584783,
+          0.20710391551256224
+        ]
+      ],
+      "size_m": [
+        1.9546396136283875,
+        0.2063209861516957,
+        0.20710391551256224
+      ],
+      "collider_size_m": [
+        1.9546396732330322,
+        0.20632098615169525,
+        0.2071039229631424
+      ],
+      "mesh_primitives": 1,
+      "triangles": 648,
+      "materials": 1,
+      "sha256": "b2c5154a6fdbe76938f66b39a2922069230e017ab40af8d9962175a0f4939d34",
+      "texture_dependencies": [
+        "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group01_arm_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group01_diff_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group01_nor_gl_2k.jpg"
+      ],
+      "license": "CC0-1.0",
+      "cpu_reload": "passed"
+    },
+    {
+      "id": "pipe_straight_short",
+      "usd_path": "pipe_straight_short.usdc",
+      "usd_relpath": "pipe_straight_short.usdc",
+      "source_asset": "modular_industrial_pipes_01",
+      "source_nodes": [
+        "modular_industrial_pipes_01_pipe01"
+      ],
+      "category": "industrial_structure",
+      "placement_rule": "seabed_grounded",
+      "tags_zh": [
+        "短管",
+        "管道",
+        "直管",
+        "工业管道"
+      ],
+      "tags_en": [
+        "short_pipe",
+        "pipe",
+        "pipeline",
+        "industrial"
+      ],
+      "scale_applied": 1.0,
+      "rotate_xyz_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "collider_type": "box",
+      "bounds_m": [
+        [
+          -0.42953094840049744,
+          -0.10316069796681414,
+          1.5647272721853186e-17
+        ],
+        [
+          0.42953094840049744,
+          0.10316069796681414,
+          0.20710761845111866
+        ]
+      ],
+      "size_m": [
+        0.8590618968009949,
+        0.20632139593362828,
+        0.20710761845111864
+      ],
+      "collider_size_m": [
+        0.8590618968009949,
+        0.20632140338420868,
+        0.20710761845111847
+      ],
+      "mesh_primitives": 1,
+      "triangles": 600,
+      "materials": 1,
+      "sha256": "f90fb4641fcb35c6dcd8cb9a14c01b414ad23a5e69450690ff953d79bd7fc0e2",
+      "texture_dependencies": [
+        "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group01_arm_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group01_diff_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group01_nor_gl_2k.jpg"
+      ],
+      "license": "CC0-1.0",
+      "cpu_reload": "passed"
+    },
+    {
+      "id": "pipe_elbow",
+      "usd_path": "pipe_elbow.usdc",
+      "usd_relpath": "pipe_elbow.usdc",
+      "source_asset": "modular_industrial_pipes_01",
+      "source_nodes": [
+        "modular_industrial_pipes_01_pipe03"
+      ],
+      "category": "industrial_structure",
+      "placement_rule": "seabed_grounded",
+      "tags_zh": [
+        "弯管",
+        "管件",
+        "管道",
+        "工业管道"
+      ],
+      "tags_en": [
+        "pipe_elbow",
+        "curved_pipe",
+        "pipe",
+        "industrial"
+      ],
+      "scale_applied": 1.0,
+      "rotate_xyz_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "collider_type": "box",
+      "bounds_m": [
+        [
+          -0.2993243485689163,
+          -0.6571923792362213,
+          1.3877787807814457e-17
+        ],
+        [
+          0.2993243485689163,
+          0.6571923792362213,
+          0.2063768208026892
+        ]
+      ],
+      "size_m": [
+        0.5986486971378326,
+        1.3143847584724426,
+        0.2063768208026892
+      ],
+      "collider_size_m": [
+        0.5986486673355103,
+        1.3143846988677979,
+        0.2063768208026886
+      ],
+      "mesh_primitives": 1,
+      "triangles": 984,
+      "materials": 1,
+      "sha256": "3e348f2129dd84825183cfc8c59064c2d8fc6bacabff9f0b42f887fa2bd21eaa",
+      "texture_dependencies": [
+        "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group01_arm_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group01_diff_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group01_nor_gl_2k.jpg"
+      ],
+      "license": "CC0-1.0",
+      "cpu_reload": "passed"
+    },
+    {
+      "id": "pipe_valve",
+      "usd_path": "pipe_valve.usdc",
+      "usd_relpath": "pipe_valve.usdc",
+      "source_asset": "modular_industrial_pipes_01",
+      "source_nodes": [
+        "modular_industrial_pipes_01_pipe08"
+      ],
+      "category": "industrial_structure",
+      "placement_rule": "seabed_grounded",
+      "tags_zh": [
+        "阀门",
+        "管阀",
+        "工业管件"
+      ],
+      "tags_en": [
+        "valve",
+        "pipe_valve",
+        "industrial"
+      ],
+      "scale_applied": 1.0,
+      "rotate_xyz_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "collider_type": "box",
+      "bounds_m": [
+        [
+          -0.13314750045537949,
+          -0.153796136379242,
+          -2.2906321918765395e-17
+        ],
+        [
+          0.13314750045537949,
+          0.15379613637924197,
+          0.3788288682699204
+        ]
+      ],
+      "size_m": [
+        0.26629500091075897,
+        0.307592272758484,
+        0.3788288682699204
+      ],
+      "collider_size_m": [
+        0.26629501581192017,
+        0.3075922727584839,
+        0.37882888317108154
+      ],
+      "mesh_primitives": 1,
+      "triangles": 5788,
+      "materials": 1,
+      "sha256": "1b5d011a633678ef2e04a2ad9522bb8bd0e5af07b0650e9d1db45179bd64eab0",
+      "texture_dependencies": [
+        "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group02_arm_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group02_diff_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group02_nor_gl_2k.jpg"
+      ],
+      "license": "CC0-1.0",
+      "cpu_reload": "passed"
+    },
+    {
+      "id": "wooden_barrel_intact",
+      "usd_path": "wooden_barrel_intact.usdc",
+      "usd_relpath": "wooden_barrel_intact.usdc",
+      "source_asset": "wooden_barrels_01",
+      "source_nodes": [
+        "wooden_barrels_01_barrel01"
+      ],
+      "category": "container_prop",
+      "placement_rule": "seabed_grounded",
+      "tags_zh": [
+        "木桶",
+        "圆桶",
+        "沉船杂物",
+        "容器"
+      ],
+      "tags_en": [
+        "barrel",
+        "wooden_barrel",
+        "cask",
+        "prop"
+      ],
+      "scale_applied": 1.0,
+      "rotate_xyz_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "collider_type": "cylinder",
+      "bounds_m": [
+        [
+          -0.37150008976459503,
+          -0.37149885296821594,
+          1.2374621963793294e-21
+        ],
+        [
+          0.37150008976459503,
+          0.37149885296821616,
+          0.9167808210495425
+        ]
+      ],
+      "size_m": [
+        0.7430001795291901,
+        0.7429977059364321,
+        0.9167808210495425
+      ],
+      "collider_size_m": [
+        0.7430001497268677,
+        0.7430001497268677,
+        0.9167808294296265
+      ],
+      "mesh_primitives": 1,
+      "triangles": 11184,
+      "materials": 1,
+      "sha256": "516e66fad5e0b515b703ff6d85711da59cbe9a52806c65bd7c570a8e59c8327f",
+      "texture_dependencies": [
+        "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_barrel01_arm_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_barrel01_diff_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_barrel01_nor_gl_2k.jpg"
+      ],
+      "license": "CC0-1.0",
+      "cpu_reload": "passed"
+    },
+    {
+      "id": "wooden_barrel_weathered",
+      "usd_path": "wooden_barrel_weathered.usdc",
+      "usd_relpath": "wooden_barrel_weathered.usdc",
+      "source_asset": "wooden_barrels_01",
+      "source_nodes": [
+        "wooden_barrels_01_barrel02"
+      ],
+      "category": "container_prop",
+      "placement_rule": "seabed_grounded",
+      "tags_zh": [
+        "旧木桶",
+        "木桶",
+        "沉船杂物"
+      ],
+      "tags_en": [
+        "weathered_barrel",
+        "wooden_barrel",
+        "prop"
+      ],
+      "scale_applied": 1.0,
+      "rotate_xyz_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "collider_type": "cylinder",
+      "bounds_m": [
+        [
+          -0.37150008976459503,
+          -0.37147609889507294,
+          -9.024209610708511e-20
+        ],
+        [
+          0.37150008976459503,
+          0.37147609889507316,
+          0.919869721401483
+        ]
+      ],
+      "size_m": [
+        0.7430001795291901,
+        0.7429521977901461,
+        0.919869721401483
+      ],
+      "collider_size_m": [
+        0.7430001497268677,
+        0.7430001497268677,
+        0.9198697209358215
+      ],
+      "mesh_primitives": 1,
+      "triangles": 11278,
+      "materials": 1,
+      "sha256": "469a3442344aa53097bd75160d7bcea3bc70a5a1ded894cc0108201e80004e87",
+      "texture_dependencies": [
+        "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_barrel02_arm_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_barrel02_diff_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_barrel02_nor_gl_2k.jpg"
+      ],
+      "license": "CC0-1.0",
+      "cpu_reload": "passed"
+    },
+    {
+      "id": "wooden_crate",
+      "usd_path": "wooden_crate.usdc",
+      "usd_relpath": "wooden_crate.usdc",
+      "source_asset": "wooden_crate_02",
+      "source_nodes": [
+        "*"
+      ],
+      "category": "container_prop",
+      "placement_rule": "seabed_grounded",
+      "tags_zh": [
+        "木箱",
+        "货箱",
+        "沉底箱子"
+      ],
+      "tags_en": [
+        "wooden_crate",
+        "crate",
+        "box",
+        "cargo"
+      ],
+      "scale_applied": 1.0,
+      "rotate_xyz_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "collider_type": "box",
+      "bounds_m": [
+        [
+          -0.26455047726631165,
+          -0.5831629037857057,
+          5.766838532923692e-19
+        ],
+        [
+          0.26455047726631165,
+          0.5831629037857056,
+          0.46395455300807975
+        ]
+      ],
+      "size_m": [
+        0.5291009545326233,
+        1.1663258075714111,
+        0.46395455300807975
+      ],
+      "collider_size_m": [
+        0.5291009545326233,
+        1.1663258075714111,
+        0.4639545679092407
+      ],
+      "mesh_primitives": 2,
+      "triangles": 5176,
+      "materials": 1,
+      "sha256": "3fd0c9cb2eb1d1ee1fbf0b75f972e4db429780751cab890991e4769169df4d5d",
+      "texture_dependencies": [
+        "assets/external/polyhaven-underwater-20261126-v2/wooden_crate_02/textures/wooden_crate_02_arm_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/wooden_crate_02/textures/wooden_crate_02_diff_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/wooden_crate_02/textures/wooden_crate_02_nor_gl_2k.jpg"
+      ],
+      "license": "CC0-1.0",
+      "cpu_reload": "passed"
+    },
+    {
+      "id": "plastic_crate",
+      "usd_path": "plastic_crate.usdc",
+      "usd_relpath": "plastic_crate.usdc",
+      "source_asset": "plastic_crate_01",
+      "source_nodes": [
+        "*"
+      ],
+      "category": "target_object",
+      "placement_rule": "seabed_grounded",
+      "tags_zh": [
+        "塑料箱",
+        "周转箱",
+        "目标物",
+        "海洋垃圾"
+      ],
+      "tags_en": [
+        "plastic_crate",
+        "crate",
+        "target",
+        "debris"
+      ],
+      "scale_applied": 1.0,
+      "rotate_xyz_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "collider_type": "box",
+      "bounds_m": [
+        [
+          -0.14900031685829163,
+          -0.2040020674467087,
+          0.0
+        ],
+        [
+          0.14900031685829163,
+          0.2040020674467087,
+          0.2641694247722627
+        ]
+      ],
+      "size_m": [
+        0.29800063371658325,
+        0.4080041348934174,
+        0.2641694247722627
+      ],
+      "collider_size_m": [
+        0.29800063371658325,
+        0.40800413489341736,
+        0.2641694247722626
+      ],
+      "mesh_primitives": 1,
+      "triangles": 18320,
+      "materials": 1,
+      "sha256": "0dea74c3c99febee456c3960e19bb8b9071a094eff84f1cca69db915b488cb26",
+      "texture_dependencies": [
+        "assets/external/polyhaven-underwater-20261126-v2/plastic_crate_01/textures/plastic_crate_01_arm_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/plastic_crate_01/textures/plastic_crate_01_diff_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/plastic_crate_01/textures/plastic_crate_01_nor_gl_2k.jpg"
+      ],
+      "license": "CC0-1.0",
+      "cpu_reload": "passed"
+    },
+    {
+      "id": "bleach_bottle",
+      "usd_path": "bleach_bottle.usdc",
+      "usd_relpath": "bleach_bottle.usdc",
+      "source_asset": "bleach_bottle",
+      "source_nodes": [
+        "*"
+      ],
+      "category": "target_object",
+      "placement_rule": "seabed_grounded",
+      "tags_zh": [
+        "塑料瓶",
+        "漂白剂瓶",
+        "小型目标",
+        "水下垃圾"
+      ],
+      "tags_en": [
+        "bottle",
+        "bleach_bottle",
+        "target",
+        "debris"
+      ],
+      "scale_applied": 1.0,
+      "rotate_xyz_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "collider_type": "box",
+      "bounds_m": [
+        [
+          -0.044195568189024925,
+          -0.030605446547269856,
+          0.0
+        ],
+        [
+          0.044195568189024925,
+          0.030605446547269852,
+          0.2937394976615906
+        ]
+      ],
+      "size_m": [
+        0.08839113637804985,
+        0.06121089309453971,
+        0.2937394976615906
+      ],
+      "collider_size_m": [
+        0.08839114010334015,
+        0.06121089309453964,
+        0.2937394976615906
+      ],
+      "mesh_primitives": 1,
+      "triangles": 4052,
+      "materials": 1,
+      "sha256": "0cd7a49269fb9e5ce4c71a7828d38c7fc8c4b824b4940193f410c23aa24c3e68",
+      "texture_dependencies": [
+        "assets/external/polyhaven-underwater-20261126-v2/bleach_bottle/textures/bleach_bottle_01_arm_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/bleach_bottle/textures/bleach_bottle_01_diff_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/bleach_bottle/textures/bleach_bottle_01_nor_gl_2k.jpg"
+      ],
+      "license": "CC0-1.0",
+      "cpu_reload": "passed"
+    },
+    {
+      "id": "lifebuoy",
+      "usd_path": "lifebuoy.usdc",
+      "usd_relpath": "lifebuoy.usdc",
+      "source_asset": "lifebuoy",
+      "source_nodes": [
+        "*"
+      ],
+      "category": "marine_prop",
+      "placement_rule": "seabed_grounded",
+      "tags_zh": [
+        "救生圈",
+        "沉底救生圈",
+        "搜救目标"
+      ],
+      "tags_en": [
+        "lifebuoy",
+        "life_ring",
+        "rescue_target",
+        "marine"
+      ],
+      "scale_applied": 1.0,
+      "rotate_xyz_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "collider_type": "box",
+      "bounds_m": [
+        [
+          -0.39156410098075867,
+          -0.42059670388698583,
+          0.0
+        ],
+        [
+          0.39156410098075867,
+          0.42059670388698583,
+          0.15511851012706795
+        ]
+      ],
+      "size_m": [
+        0.7831282019615173,
+        0.8411934077739717,
+        0.15511851012706795
+      ],
+      "collider_size_m": [
+        0.7831282019615173,
+        0.841193437576294,
+        0.15511851012706757
+      ],
+      "mesh_primitives": 1,
+      "triangles": 10728,
+      "materials": 1,
+      "sha256": "b61c992e2e4b957105c6a8ff7662fbe16b49ac027de31ce8afca974548def3e4",
+      "texture_dependencies": [
+        "assets/external/polyhaven-underwater-20261126-v2/lifebuoy/textures/lifebuoy_arm_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/lifebuoy/textures/lifebuoy_diff_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/lifebuoy/textures/lifebuoy_nor_gl_2k.jpg"
+      ],
+      "license": "CC0-1.0",
+      "cpu_reload": "passed"
+    },
+    {
+      "id": "treasure_chest",
+      "usd_path": "treasure_chest.usdc",
+      "usd_relpath": "treasure_chest.usdc",
+      "source_asset": "treasure_chest",
+      "source_nodes": [
+        "*"
+      ],
+      "category": "container_prop",
+      "placement_rule": "seabed_grounded",
+      "tags_zh": [
+        "宝箱",
+        "沉船箱",
+        "箱子",
+        "考古目标"
+      ],
+      "tags_en": [
+        "treasure_chest",
+        "chest",
+        "wreck_prop",
+        "archaeology"
+      ],
+      "scale_applied": 1.0,
+      "rotate_xyz_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "collider_type": "box",
+      "bounds_m": [
+        [
+          -0.47951826453208923,
+          -0.26142671366687864,
+          1.1772831524548715e-18
+        ],
+        [
+          0.47951826453208923,
+          0.2614267136668787,
+          0.6189745366573335
+        ]
+      ],
+      "size_m": [
+        0.9590365290641785,
+        0.5228534273337573,
+        0.6189745366573335
+      ],
+      "collider_size_m": [
+        0.9590365290641785,
+        0.522853434085846,
+        0.6189745664596558
+      ],
+      "mesh_primitives": 5,
+      "triangles": 103330,
+      "materials": 1,
+      "sha256": "035c3c92691b143d3dea219ee54e678d14ce4f214b9defcad9efa5cabc8d2359",
+      "texture_dependencies": [
+        "assets/external/polyhaven-underwater-20261126-v2/treasure_chest/textures/treasure_chest_arm_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/treasure_chest/textures/treasure_chest_diff_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/treasure_chest/textures/treasure_chest_nor_gl_2k.jpg"
+      ],
+      "license": "CC0-1.0",
+      "cpu_reload": "passed"
+    },
+    {
+      "id": "ocean_buoy",
+      "usd_path": "ocean_buoy.usdc",
+      "usd_relpath": "ocean_buoy.usdc",
+      "source_asset": "ocean_buoy",
+      "source_nodes": [
+        "*"
+      ],
+      "category": "marine_structure",
+      "placement_rule": "buoyant_or_moored",
+      "tags_zh": [
+        "浮标",
+        "海洋浮标",
+        "航标",
+        "水下结构"
+      ],
+      "tags_en": [
+        "ocean_buoy",
+        "buoy",
+        "beacon",
+        "marine_structure"
+      ],
+      "scale_applied": 1.0,
+      "rotate_xyz_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "collider_type": "cylinder",
+      "bounds_m": [
+        [
+          -0.5333051383495331,
+          -0.4760739803314212,
+          5.312643584738175e-18
+        ],
+        [
+          0.5333051383495331,
+          0.4760739803314212,
+          2.656234323978424
+        ]
+      ],
+      "size_m": [
+        1.0666102766990662,
+        0.9521479606628424,
+        2.656234323978424
+      ],
+      "collider_size_m": [
+        1.066610336303711,
+        1.066610336303711,
+        2.6562342643737793
+      ],
+      "mesh_primitives": 1,
+      "triangles": 12240,
+      "materials": 1,
+      "sha256": "c149df83a4fab4f6cba96ce94b5afc3cf202d939ea5ca557174ca894a828aaa6",
+      "texture_dependencies": [
+        "assets/external/polyhaven-underwater-20261126-v2/ocean_buoy/textures/ocean_buoy_arm_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/ocean_buoy/textures/ocean_buoy_diff_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/ocean_buoy/textures/ocean_buoy_emission_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/ocean_buoy/textures/ocean_buoy_nor_gl_2k.jpg"
+      ],
+      "license": "CC0-1.0",
+      "cpu_reload": "passed"
+    }
+  ],
+  "materials": [
+    {
+      "id": "seabed_coast_sand_03",
+      "usd_path": "seabed_coast_sand_03.usda",
+      "usd_relpath": "seabed_coast_sand_03.usda",
+      "source_asset": "coast_sand_03",
+      "category": "seabed_material",
+      "tags_zh": [
+        "沙地",
+        "海底沙地",
+        "细沙材质"
+      ],
+      "tags_en": [
+        "sand",
+        "seabed",
+        "coastal_sand",
+        "material"
+      ],
+      "sha256": "cf85e6aae25cdea7e9dda2eb8f5b0a06c65d35c0ffccd47425f98f26721da47e",
+      "texture_dependencies": [
+        "assets/external/polyhaven-underwater-20261126-v2/coast_sand_03/coast_sand_03_diff_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/coast_sand_03/coast_sand_03_nor_gl_2k.jpg",
+        "assets/external/polyhaven-underwater-20261126-v2/coast_sand_03/coast_sand_03_rough_2k.jpg"
+      ],
+      "license": "CC0-1.0"
+    }
+  ],
+  "source_sha256": {
+    "assets/external/polyhaven-underwater-20261126-v2/coast_rocks_03/coast_rocks_03_2k.gltf": "b12da85ca435c27a3aea6c87dc15eca66690e888a3f1b781a97939b111f9d89e",
+    "assets/external/polyhaven-underwater-20261126-v2/coast_rocks_03/textures/coast_rocks_03_arm_2k.jpg": "1bd0c4794e9a7db859057df39c21210a6f1b6123a250fc7e7873afd622f43532",
+    "assets/external/polyhaven-underwater-20261126-v2/coast_rocks_03/coast_rocks_03.bin": "3936cfa8f679c237a1d9479a471c5008a219e7803aba142f2748ce6dbec54ca5",
+    "assets/external/polyhaven-underwater-20261126-v2/coast_rocks_03/textures/coast_rocks_03_nor_gl_2k.jpg": "a9cafd4c0c515f9f08c7067723965ddc488fb0d60e8adc4fe11379062f6609d4",
+    "assets/external/polyhaven-underwater-20261126-v2/coast_rocks_03/textures/coast_rocks_03_diff_2k.jpg": "b64a6afd0abc1dea881f570a0d2843532837731b33fb63119b76ab057a864bc0",
+    "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/modular_industrial_pipes_01_2k.gltf": "cfa5b78079a89be885bfffadd9e3d82980c455c1a41a72aea6a01f9b3ace75b1",
+    "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group01_nor_gl_2k.jpg": "6ef90f868c2224d9f7de8d9639601c4dd915dc8c51144db0526e9ab940f2b9c4",
+    "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group01_arm_2k.jpg": "13474d35bd64ccbffaee7cf15b6c889294a45c924a8da37b24dbb13924b5f9ee",
+    "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/modular_industrial_pipes_01.bin": "2e11e1a7dabd56b1e158364f48b0b388bf316fcab61a01274740db75dbafa448",
+    "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group02_nor_gl_2k.jpg": "c9ec4ba0df837c7684f2c42adb9722c4ecb9284db7a5dd3190af90da3d89c5e0",
+    "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group02_arm_2k.jpg": "b114cf8d9ef958cbabd9f1cf5f4a0b33b8301d2aa7b4600a4e3f346c5d7b5be3",
+    "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group02_diff_2k.jpg": "89c4de4912204e62bb238cb626a3ddad3ba128799ecb834edf1086d7afc62966",
+    "assets/external/polyhaven-underwater-20261126-v2/modular_industrial_pipes_01/textures/modular_industrial_pipes_01_group01_diff_2k.jpg": "310a12247dfbbcaacafa1106e6b7cfc4b68c4d2674b6464b2e8199a21c3f5ed7",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/wooden_barrels_01_2k.gltf": "6df3e8e0c056ba12b0f560ab464119e8e9c04f0b6da8dfe4faa55fb6ab3eeffe",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_barrel01_diff_2k.jpg": "9712db80b6ce8e8afc85fa67855abef7261339cb5efc6d366e1ffd96476f7089",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_barrel02_diff_2k.jpg": "82ef7f7c95f46205d08bf1b357d73ceee0d41857c7c8e4bf1f5c50ce40372357",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_pieces_diff_2k.jpg": "de4a266727e4c1beda7f4a2d5d508fffebd66419cfb77a3eef16d7ff1f490431",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/wooden_barrels_01.bin": "7de8294b07ecb6bd57ea3542760fa45bbefc296a47dd044723eb599ffc56084f",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_barrel02_nor_gl_2k.jpg": "6b38d0c9be7ac930e688cf3d34e455bcc54ed39efa045406c4d43a8980531a56",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_pieces_nor_gl_2k.jpg": "9b0a16897b4f8cefb427dff47591c8cfd8dba894b5e3027f600dd523a1636c88",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_barrel01_nor_gl_2k.jpg": "1688fe3dd19beef088ed5880bc4c5ff82ad3dcee468a94ef89a43ba01fbcccb0",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_barrel01_arm_2k.jpg": "f6b51c989a84179c63f04f63382019087ead88b55d28569df2879101c76cd730",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_barrel02_arm_2k.jpg": "35b90d35093550357db30f66ff92373c5d9dd2d4dad8290c0b7e1ee554422af8",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_barrels_01/textures/wooden_barrels_01_pieces_arm_2k.jpg": "90685b98ab179dd7bb410563ccd7ace601a2f9a9a3bf09ec7d15f63f9b1de169",
+    "assets/external/polyhaven-underwater-20261126-v2/ocean_buoy/ocean_buoy_2k.gltf": "746e4213c2f86cc8eec4cb3909d8c0cca9062ee0e27c342ab9021c76ae638e98",
+    "assets/external/polyhaven-underwater-20261126-v2/ocean_buoy/textures/ocean_buoy_emission_2k.jpg": "9f1ae302f83eaa12f183f10b6883ab83c331fd55133d06dcef246573a645ceee",
+    "assets/external/polyhaven-underwater-20261126-v2/ocean_buoy/textures/ocean_buoy_nor_gl_2k.jpg": "bb302687cb174769a5c995842340cbd9569953b2d5afb643f94361ffd1d558f0",
+    "assets/external/polyhaven-underwater-20261126-v2/ocean_buoy/textures/ocean_buoy_diff_2k.jpg": "bcbf400042943b38527d327adab17502fb5e672b5c86e684382193ee1daf730d",
+    "assets/external/polyhaven-underwater-20261126-v2/ocean_buoy/textures/ocean_buoy_arm_2k.jpg": "1d3a7da4792384cfaa84430b5f26b1902a34d87803f01c5e852c613c5b1f93c8",
+    "assets/external/polyhaven-underwater-20261126-v2/ocean_buoy/ocean_buoy.bin": "b3c1f9c8170b9c538f8540f324e4b3707b842d37705dda2dfc95d0548b521e80",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_crate_02/wooden_crate_02_2k.gltf": "0cedea3c3942fa2cd6896235f2d704ebdabcf9b1490fd451cef79c94da9cb782",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_crate_02/textures/wooden_crate_02_nor_gl_2k.jpg": "04274163275dc16b9dbd829aa45145796bd129cf980c916280fcad352cf5542e",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_crate_02/textures/wooden_crate_02_arm_2k.jpg": "c426597684b4e86bc2189bfaaf9d162118b54a01523ed4eec625cdbe2f1e52c8",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_crate_02/textures/wooden_crate_02_diff_2k.jpg": "e39ab2f122698069f4ee7d56f22624349eaf587dc9af51109d450f632d25f7ae",
+    "assets/external/polyhaven-underwater-20261126-v2/wooden_crate_02/wooden_crate_02.bin": "e68e272641f704e5241e4108894f0b97363d511944db8b991a48787d0160ea5e",
+    "assets/external/polyhaven-underwater-20261126-v2/treasure_chest/treasure_chest_2k.gltf": "2c59e873b188815a3d822ea5548b8b0fa6a7fb3a8f5398c7daaee73b032e0e35",
+    "assets/external/polyhaven-underwater-20261126-v2/treasure_chest/textures/treasure_chest_arm_2k.jpg": "f232d968ee8a57a3fecf253c32e5bb8f69ef20b804df11432b74c4603d160066",
+    "assets/external/polyhaven-underwater-20261126-v2/treasure_chest/textures/treasure_chest_diff_2k.jpg": "d3e30f10911677b72e4aa1975cae984dee80bdad30c7b6fe29cb9c1f7e3be222",
+    "assets/external/polyhaven-underwater-20261126-v2/treasure_chest/treasure_chest.bin": "6e8fd5b5c641c3535bf26767fc7b0e7295c314d43613726da9679ee8cffecb03",
+    "assets/external/polyhaven-underwater-20261126-v2/treasure_chest/textures/treasure_chest_nor_gl_2k.jpg": "21fc97fd8ce65f07db325eb69d9503c4eec0f85760a623bb0d3ff46fcb6800df",
+    "assets/external/polyhaven-underwater-20261126-v2/plastic_crate_01/plastic_crate_01_2k.gltf": "6025a560093a2513720e98d39bdc4e4a1477c630fb5f36c4fc24f89443cde2fc",
+    "assets/external/polyhaven-underwater-20261126-v2/plastic_crate_01/textures/plastic_crate_01_nor_gl_2k.jpg": "336070f8a5df854defcd5dee12e501af0d0d4320749db3e828bea05e352f5d90",
+    "assets/external/polyhaven-underwater-20261126-v2/plastic_crate_01/textures/plastic_crate_01_diff_2k.jpg": "3fa112fc8c4e0ca811330496bddab8825503b9eaccbcca5b2963fb9ff459b0ab",
+    "assets/external/polyhaven-underwater-20261126-v2/plastic_crate_01/textures/plastic_crate_01_arm_2k.jpg": "5eacb0a5d7facfc2dfd9ad4dda7f14f1bf314f3804c173d6790f6e0369a4b6be",
+    "assets/external/polyhaven-underwater-20261126-v2/plastic_crate_01/plastic_crate_01.bin": "59b307238a27f304739aeef0b1c9622d1e4efb31a96d805d2cfc0c461f9bb06d",
+    "assets/external/polyhaven-underwater-20261126-v2/bleach_bottle/bleach_bottle_2k.gltf": "35360c4f83a7e06a48375038d35fb2ab914d0dbf3896198bb4acd4ae63ff3756",
+    "assets/external/polyhaven-underwater-20261126-v2/bleach_bottle/textures/bleach_bottle_01_diff_2k.jpg": "f42b27c6900a21d421881fb1034faca18bbdbcd59bad7a8b7680400d490780e6",
+    "assets/external/polyhaven-underwater-20261126-v2/bleach_bottle/textures/bleach_bottle_01_arm_2k.jpg": "a41d7bfe7c6e970aa406f9085920fba5f037076c65d49f51c1d3134af1c45daa",
+    "assets/external/polyhaven-underwater-20261126-v2/bleach_bottle/bleach_bottle.bin": "2b223425b640f6da3924698a5b94ed4ad31e7fef08fa9cfa0004a096b0b5727e",
+    "assets/external/polyhaven-underwater-20261126-v2/bleach_bottle/textures/bleach_bottle_01_nor_gl_2k.jpg": "a2d200b08852feea4dfe57798f0d8830a59dc88354050822e84d9623d35b401c",
+    "assets/external/polyhaven-underwater-20261126-v2/lifebuoy/lifebuoy_2k.gltf": "f62311f3e724969ae1078e1a5040b9e30a9b13a0c67074fc87712ef43c69e689",
+    "assets/external/polyhaven-underwater-20261126-v2/lifebuoy/textures/lifebuoy_nor_gl_2k.jpg": "dc892cca7ea1cb879ade9f97f39af27095915ea3e73953ec82699feab3ac5593",
+    "assets/external/polyhaven-underwater-20261126-v2/lifebuoy/textures/lifebuoy_diff_2k.jpg": "9d88b28be88331614a5a81c3967e9c703e18ceaa05cf9a39a8dd5d71d3ac7d4f",
+    "assets/external/polyhaven-underwater-20261126-v2/lifebuoy/textures/lifebuoy_arm_2k.jpg": "f02693d30945ef5608b05a9061ef0b54559fc82df77a7517efbc8881a02ac8c9",
+    "assets/external/polyhaven-underwater-20261126-v2/lifebuoy/lifebuoy.bin": "aa45c8d43ee11e12a4ab9f46bfb06d1baa6c687d61776ad9b06ea6b5664c0bc2",
+    "assets/external/polyhaven-underwater-20261126-v2/coast_sand_03/coast_sand_03_diff_2k.jpg": "b64e5eb08f7d83d05ef2f277e67c78e4619bd1b87a34638458f03868def2fb89",
+    "assets/external/polyhaven-underwater-20261126-v2/coast_sand_03/coast_sand_03_nor_gl_2k.jpg": "4f3c0865e73288670522f5c426d18e21f53bf122e88b2b61e442af94cf8cb623",
+    "assets/external/polyhaven-underwater-20261126-v2/coast_sand_03/coast_sand_03_rough_2k.jpg": "38c412884a8aa8bbe330d39f799938116dada5f75cb59818511c75088cb8adce",
+    "assets/external/polyhaven-underwater-20261126-v2/coast_sand_03/coast_sand_03_disp_2k.jpg": "f8626c7fe4f342ac15d7a2b60d50dc10bdc84770b4038f9cda30e94cc68386e7"
+  },
+  "source_unchanged": true,
+  "status": "cpu_pack_verified"
+}

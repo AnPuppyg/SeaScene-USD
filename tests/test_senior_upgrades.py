@@ -87,6 +87,13 @@ class SeniorUpgradesTest(unittest.TestCase):
         report = verify_generated_scene(scene, layout)
         self.assertEqual(report['cpu_composition'], 'passed')
         self.assertEqual(report['g1_member_count'], 7)  # 2 walls + 1 lintel + 4 piles
+        self.assertTrue(report['clearance_3d']['passed'])
+        stage = Usd.Stage.Open(str(scene))
+        dam_root = stage.GetPrimAtPath('/World/Structures/g1_dam_sluice_01')
+        self.assertGreater(dam_root.GetAttribute('asset:triangleCount').Get(), 1000)
+        wall_prim = stage.GetPrimAtPath('/World/Structures/g1_dam_sluice_01/dam_wall_left')
+        self.assertTrue(wall_prim.IsA(UsdGeom.Mesh))
+        self.assertTrue(wall_prim.HasAPI(UsdPhysics.MeshCollisionAPI))
 
 
 if __name__ == '__main__':

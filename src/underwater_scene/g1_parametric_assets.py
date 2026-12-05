@@ -352,6 +352,88 @@ def _build_rocky_cave_mesh(stage, prim_path, params, seed, mat):
     return len(tris_np)
 
 
+def _build_relief_concrete_box_mesh(stage, prim_path, pos, size_xyz, seed, mat, relief_m=0.028, role='concrete_wall'):
+    """Build a subdivided, weathered concrete box UsdGeom.Mesh with surface relief for realistic FLS sonar & optics."""
+    sx, sy, sz = float(size_xyz[0]), float(size_xyz[1]), float(size_xyz[2])
+    hx, hy, hz = 0.5 * sx, 0.5 * sy, 0.5 * sz
+    nx = max(3, min(14, int(round(sx / 0.35)) + 1))
+    ny = max(3, min(18, int(round(sy / 0.35)) + 1))
+    nz = max(3, min(14, int(round(sz / 0.35)) + 1))
+    phase = (int(seed) % 101) * 0.17
+
+    def concrete_disp(x, y, z):
+        # Horizontal formwork seam ridges + weathered marine concrete roughness
+        seam = 0.45 * math.sin(6.5 * z + phase)
+        rough = 0.35 * math.sin(3.2 * x + 2.8 * y + phase) * math.cos(2.4 * z - 1.9 * y)
+        micro = 0.20 * math.cos(7.1 * x - 6.3 * y + 5.2 * z)
+        return relief_m * (seam + rough + micro)
+
+    pts = []
+    tris = []
+
+    def add_face(u_vals, v_vals, to_xyz, normal_dir, flip=False):
+        base = len(pts)
+        nu, nv = len(u_vals), len(v_vals)
+        for iu, u in enumerate(u_vals):
+            for iv, v in enumerate(v_vals):
+                x, y, z = to_xyz(u, v)
+                # Keep edges flush so all 6 faces meet seamlessly without cracks
+                on_edge = (iu == 0 or iu == nu - 1 or iv == 0 or iv == nv - 1)
+                d = 0.0 if on_edge else concrete_disp(x, y, z)
+                pts.append([
+                    x + d * normal_dir[0],
+                    y + d * normal_dir[1],
+                    z + d * normal_dir[2],
+                ])
+        for iu in range(nu - 1):
+            for iv in range(nv - 1):
+                a = base + iu * nv + iv
+                b = base + (iu + 1) * nv + iv
+                c = base + (iu + 1) * nv + (iv + 1)
+                d_idx = base + iu * nv + (iv + 1)
+                if flip:
+                    tris.append([a, c, b])
+                    tris.append([a, d_idx, c])
+                else:
+                    tris.append([a, b, c])
+                    tris.append([a, c, d_idx])
+
+    xs = np.linspace(-hx, hx, nx)
+    ys = np.linspace(-hy, hy, ny)
+    zs = np.linspace(-hz, hz, nz)
+    # +X and -X faces
+    add_face(ys, zs, lambda y, z: (hx, y, z), (1.0, 0.0, 0.0), flip=False)
+    add_face(ys, zs, lambda y, z: (-hx, y, z), (-1.0, 0.0, 0.0), flip=True)
+    # +Y and -Y faces
+    add_face(xs, zs, lambda x, z: (x, hy, z), (0.0, 1.0, 0.0), flip=True)
+    add_face(xs, zs, lambda x, z: (x, -hy, z), (0.0, -1.0, 0.0), flip=False)
+    # +Z and -Z faces
+    add_face(xs, ys, lambda x, y: (x, y, hz), (0.0, 0.0, 1.0), flip=False)
+    add_face(xs, ys, lambda x, y: (x, y, -hz), (0.0, 0.0, -1.0), flip=True)
+
+    pts_np = np.asarray(pts, dtype=np.float64)
+    tris_np = np.asarray(tris, dtype=np.int32)
+    normals = compute_vertex_normals(pts_np, tris_np)
+
+    mesh = UsdGeom.Mesh.Define(stage, prim_path)
+    mesh.AddTranslateOp().Set(Gf.Vec3d(float(pos[0]), float(pos[1]), float(pos[2])))
+    usd_pts = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in pts_np]
+    usd_nrm = [Gf.Vec3f(float(n[0]), float(n[1]), float(n[2])) for n in normals]
+    mesh.CreatePointsAttr(usd_pts)
+    mesh.CreateFaceVertexCountsAttr([3] * len(tris_np))
+    mesh.CreateFaceVertexIndicesAttr(tris_np.reshape(-1).tolist())
+    mesh.CreateNormalsAttr(usd_nrm)
+    mesh.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+    mesh.CreateDoubleSidedAttr(True)
+    mesh.CreateSubdivisionSchemeAttr('none')
+    mesh.CreateExtentAttr(UsdGeom.PointBased.ComputeExtent(usd_pts))
+    UsdPhysics.CollisionAPI.Apply(mesh.GetPrim()).CreateCollisionEnabledAttr(True)
+    UsdPhysics.MeshCollisionAPI.Apply(mesh.GetPrim()).CreateApproximationAttr('none')
+    UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(mat)
+    mesh.GetPrim().CreateAttribute('g1:role', Sdf.ValueTypeNames.String).Set(role)
+    return len(tris_np)
+
+
 def compose_g1_assembly(stage, prim_path, asset_id, position_xyz, yaw_deg, seed):
     """Write a parametric G1 assembly into `stage` with per-member colliders (no solid outer parent box)."""
     spec = G1_FAMILIES[asset_id]
@@ -380,6 +462,26 @@ def compose_g1_assembly(stage, prim_path, asset_id, position_xyz, yaw_deg, seed)
         root_prim.CreateAttribute('asset:memberCount', Sdf.ValueTypeNames.Int).Set(1)
         root_prim.CreateAttribute('asset:triangleCount', Sdf.ValueTypeNames.Int).Set(int(tris))
         return 1
+
+    if spec['family'] == 'dam_sluice':
+        total_tris = 0
+        root_prim.CreateAttribute('asset:memberCount', Sdf.ValueTypeNames.Int).Set(len(members))
+        for idx, item in enumerate(members):
+            m_path = f"{prim_path}/{item['id']}"
+            pos = item['pose']['position_m']
+            sz = item['collision']['size_m']
+            total_tris += _build_relief_concrete_box_mesh(
+                stage,
+                m_path,
+                pos,
+                sz,
+                seed=int(seed) + idx * 13,
+                mat=mat,
+                relief_m=0.030 if item['structural_role'] == 'concrete_wall' else 0.018,
+                role=item['structural_role'],
+            )
+        root_prim.CreateAttribute('asset:triangleCount', Sdf.ValueTypeNames.Int).Set(int(total_tris))
+        return len(members)
 
     root_prim.CreateAttribute('asset:memberCount', Sdf.ValueTypeNames.Int).Set(len(members))
     for item in members:

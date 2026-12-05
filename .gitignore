@@ -3,16 +3,18 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Heavy local datasets, raw downloads & generated outputs
+# Generated outputs & temporary raw downloads
 outputs/
 reports/
 downloads/
-assets/external/
-assets/converted/
 *.bin
-*.jpg
-*.jpeg
 *.exr
+
+# Keep the built-in standardized PolyHaven USD asset pack & its 2K PBR textures tracked!
+assets/converted/*
+!assets/converted/polyhaven-pack-20261128-v1/
+assets/external/*
+!assets/external/polyhaven-underwater-20261126-v2/
 
 # IDE & OS
 .vscode/
