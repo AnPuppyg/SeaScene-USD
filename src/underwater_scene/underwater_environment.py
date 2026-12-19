@@ -1,34 +1,206 @@
 """Rich underwater environment & ecology dressing (water dome, extended seabed, kelp, corals, pebbles, bubbles)."""
 
+import json
 import math
 import random
+from pathlib import Path
 
 from pxr import Gf, Sdf, UsdGeom, UsdLux, UsdShade
 
 
 WATER_LIGHTING = {
     'clear': {
+        'turbidity': 0.15,
         'dome_color': (0.28, 0.62, 0.80),
         'dome_intensity': 1500.0,
         'sun_color': (0.78, 0.94, 0.98),
         'sun_intensity': 3200.0,
         'far_seabed_color': (0.14, 0.34, 0.44),
+        'sun_elevation_deg': 60.0,
+        'sun_azimuth_deg': -20.0,
+        'atten_coeff': (0.08, 0.04, 0.02),
+        'backscatter_coeff': (0.02, 0.02, 0.02),
+        'backscatter_value': (0.0, 0.08, 0.12),
     },
     'coastal': {
+        'turbidity': 0.45,
         'dome_color': (0.22, 0.54, 0.62),
         'dome_intensity': 1400.0,
         'sun_color': (0.72, 0.92, 0.90),
         'sun_intensity': 2800.0,
         'far_seabed_color': (0.12, 0.30, 0.34),
+        'sun_elevation_deg': 55.0,
+        'sun_azimuth_deg': -20.0,
+        'atten_coeff': (0.15, 0.07, 0.04),
+        'backscatter_coeff': (0.05, 0.05, 0.05),
+        'backscatter_value': (0.0, 0.15, 0.20),
     },
     'turbid': {
+        'turbidity': 0.85,
         'dome_color': (0.16, 0.40, 0.38),
         'dome_intensity': 1100.0,
         'sun_color': (0.60, 0.80, 0.74),
         'sun_intensity': 2000.0,
         'far_seabed_color': (0.09, 0.22, 0.20),
+        'sun_elevation_deg': 48.0,
+        'sun_azimuth_deg': -20.0,
+        'atten_coeff': (0.40, 0.25, 0.18),
+        'backscatter_coeff': (0.15, 0.15, 0.15),
+        'backscatter_value': (0.03, 0.20, 0.22),
     },
 }
+
+# Piecewise-linear anchors across full turbidity [0.0, 1.0]
+_TURBIDITY_CURVE = (
+    (0.00, {
+        'dome_color': (0.32, 0.68, 0.88),
+        'dome_intensity': 1600.0,
+        'sun_color': (0.84, 0.96, 1.00),
+        'sun_intensity': 3500.0,
+        'far_seabed_color': (0.16, 0.38, 0.50),
+        'atten_coeff': (0.05, 0.025, 0.012),
+        'backscatter_coeff': (0.01, 0.01, 0.01),
+        'backscatter_value': (0.0, 0.05, 0.09),
+    }),
+    (0.15, WATER_LIGHTING['clear']),
+    (0.45, WATER_LIGHTING['coastal']),
+    (0.85, WATER_LIGHTING['turbid']),
+    (1.00, {
+        'dome_color': (0.13, 0.33, 0.28),
+        'dome_intensity': 900.0,
+        'sun_color': (0.52, 0.70, 0.60),
+        'sun_intensity': 1500.0,
+        'far_seabed_color': (0.07, 0.17, 0.14),
+        'atten_coeff': (0.55, 0.36, 0.26),
+        'backscatter_coeff': (0.22, 0.22, 0.22),
+        'backscatter_value': (0.05, 0.23, 0.22),
+    }),
+)
+
+
+def _clamp(val, lo, hi):
+    return max(lo, min(hi, float(val)))
+
+
+def _lerp_vec(a, b, t):
+    return tuple(round(float(a[i]) + (float(b[i]) - float(a[i])) * t, 4) for i in range(len(a)))
+
+
+def _interp_turbidity(turbidity):
+    t = _clamp(turbidity, 0.0, 1.0)
+    for idx in range(len(_TURBIDITY_CURVE) - 1):
+        t0, p0 = _TURBIDITY_CURVE[idx]
+        t1, p1 = _TURBIDITY_CURVE[idx + 1]
+        if t <= t1 or idx == len(_TURBIDITY_CURVE) - 2:
+            alpha = 0.0 if abs(t1 - t0) < 1e-9 else (t - t0) / (t1 - t0)
+            alpha = _clamp(alpha, 0.0, 1.0)
+            return {
+                'dome_color': _lerp_vec(p0['dome_color'], p1['dome_color'], alpha),
+                'dome_intensity': round(p0['dome_intensity'] + (p1['dome_intensity'] - p0['dome_intensity']) * alpha, 1),
+                'sun_color': _lerp_vec(p0['sun_color'], p1['sun_color'], alpha),
+                'sun_intensity': round(p0['sun_intensity'] + (p1['sun_intensity'] - p0['sun_intensity']) * alpha, 1),
+                'far_seabed_color': _lerp_vec(p0['far_seabed_color'], p1['far_seabed_color'], alpha),
+                'atten_coeff': _lerp_vec(p0['atten_coeff'], p1['atten_coeff'], alpha),
+                'backscatter_coeff': _lerp_vec(p0['backscatter_coeff'], p1['backscatter_coeff'], alpha),
+                'backscatter_value': _lerp_vec(p0['backscatter_value'], p1['backscatter_value'], alpha),
+            }
+    return dict(WATER_LIGHTING['coastal'])
+
+
+def _parse_rgb_override(val):
+    if isinstance(val, (list, tuple)) and len(val) == 3:
+        return [round(_clamp(c, 0.0, 1.0), 4) for c in val]
+    if isinstance(val, str):
+        s = val.strip().lstrip('#')
+        if len(s) == 6:
+            try:
+                return [round(int(s[i:i + 2], 16) / 255.0, 4) for i in (0, 2, 4)]
+            except ValueError:
+                return None
+    return None
+
+
+def resolve_environment_params(water_preset='coastal', env_overrides=None):
+    """Resolve continuous underwater turbidity, lighting, OceanSim optics, and ecology settings."""
+    preset_key = str(water_preset or 'coastal').lower()
+    if preset_key not in WATER_LIGHTING:
+        preset_key = 'coastal'
+    base = WATER_LIGHTING[preset_key]
+    overrides = dict(env_overrides or {})
+
+    if 'turbidity' in overrides and overrides['turbidity'] is not None:
+        turbidity = round(_clamp(overrides['turbidity'], 0.0, 1.0), 3)
+        interp = _interp_turbidity(turbidity)
+    else:
+        turbidity = float(base['turbidity'])
+        interp = {
+            'dome_color': base['dome_color'],
+            'dome_intensity': base['dome_intensity'],
+            'sun_color': base['sun_color'],
+            'sun_intensity': base['sun_intensity'],
+            'far_seabed_color': base['far_seabed_color'],
+            'atten_coeff': base['atten_coeff'],
+            'backscatter_coeff': base['backscatter_coeff'],
+            'backscatter_value': base['backscatter_value'],
+        }
+
+    dome_intensity = round(_clamp(overrides.get('dome_intensity', interp['dome_intensity']), 100.0, 5000.0), 1)
+    sun_intensity = round(_clamp(overrides.get('sun_intensity', interp['sun_intensity']), 0.0, 10000.0), 1)
+    sun_elevation = round(_clamp(overrides.get('sun_elevation_deg', base['sun_elevation_deg']), 5.0, 90.0), 1)
+    sun_azimuth = round(_clamp(overrides.get('sun_azimuth_deg', base['sun_azimuth_deg']), -180.0, 180.0), 1)
+
+    dome_color = list(interp['dome_color'])
+    sun_color = list(interp['sun_color'])
+    far_color = list(interp['far_seabed_color'])
+    tint = _parse_rgb_override(overrides.get('water_tint'))
+    if tint is not None:
+        dome_color = list(_lerp_vec(dome_color, tint, 0.55))
+        far_color = list(_lerp_vec(far_color, [c * 0.55 for c in tint], 0.5))
+
+    ecology_enabled = bool(overrides.get('ecology_enabled', True))
+    ecology_density = round(_clamp(overrides.get('ecology_density', 1.0), 0.0, 2.5), 2)
+    if not ecology_enabled:
+        ecology_density = 0.0
+
+    # Approximate underwater optical visibility range (Koschmieder ~ 3.0 / mean_atten)
+    mean_atten = max(1e-3, sum(interp['atten_coeff']) / 3.0)
+    visibility_m = round(min(60.0, 3.0 / mean_atten), 1)
+
+    return {
+        'water_preset': preset_key,
+        'turbidity': turbidity,
+        'estimated_visibility_m': visibility_m,
+        'dome_intensity': dome_intensity,
+        'dome_color': [round(float(v), 4) for v in dome_color],
+        'sun_intensity': sun_intensity,
+        'sun_color': [round(float(v), 4) for v in sun_color],
+        'sun_elevation_deg': sun_elevation,
+        'sun_azimuth_deg': sun_azimuth,
+        'far_seabed_color': [round(float(v), 4) for v in far_color],
+        'water_tint': tint,
+        'atten_coeff': [round(float(v), 4) for v in interp['atten_coeff']],
+        'backscatter_coeff': [round(float(v), 4) for v in interp['backscatter_coeff']],
+        'backscatter_value': [round(float(v), 4) for v in interp['backscatter_value']],
+        'ecology_enabled': ecology_enabled,
+        'ecology_density': ecology_density,
+    }
+
+
+def write_oceansim_water_yaml(path, env_params):
+    """Write OceanSim-compatible water optical YAML file matching resolved turbidity."""
+    resolved = resolve_environment_params(
+        env_params.get('water_preset', 'coastal') if isinstance(env_params, dict) else 'coastal',
+        env_params if isinstance(env_params, dict) else None,
+    )
+    lines = [
+        f"backscatter_value: {json.dumps(resolved['backscatter_value'])}",
+        f"atten_coeff: {json.dumps(resolved['atten_coeff'])}",
+        f"backscatter_coeff: {json.dumps(resolved['backscatter_coeff'])}",
+    ]
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text('\n'.join(lines) + '\n')
+    return target
 
 
 def _make_pbr_mat(stage, scope, name, color_rgb, roughness=0.75, metallic=0.0, opacity=1.0):
@@ -84,30 +256,38 @@ def _build_kelp_blade_mesh(stage, path, base_xyz, height, width, lean_x, lean_y,
     UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(mat)
 
 
-def add_underwater_environment(seabed_stage, seabed_cfg, water_preset='coastal'):
-    """Add underwater dome lighting, directional sunbeam, far seabed apron, and overhead water surface."""
-    preset = WATER_LIGHTING.get(water_preset, WATER_LIGHTING['coastal'])
-    UsdGeom.Scope.Define(seabed_stage, '/World/Seabed/UnderwaterEnv')
+def add_underwater_environment(seabed_stage, seabed_cfg, water_preset='coastal', env_cfg=None):
+    """Add underwater dome lighting, directional sunbeam, far seabed apron, and continuous water optical attributes."""
+    resolved = resolve_environment_params(water_preset, env_cfg)
+    env_scope = UsdGeom.Scope.Define(seabed_stage, '/World/Seabed/UnderwaterEnv').GetPrim()
+    env_scope.CreateAttribute('uw:waterPreset', Sdf.ValueTypeNames.String).Set(str(resolved['water_preset']))
+    env_scope.CreateAttribute('uw:turbidity', Sdf.ValueTypeNames.Float).Set(float(resolved['turbidity']))
+    env_scope.CreateAttribute('uw:estimatedVisibilityM', Sdf.ValueTypeNames.Float).Set(float(resolved['estimated_visibility_m']))
+    env_scope.CreateAttribute('uw:attenCoeff', Sdf.ValueTypeNames.Float3).Set(Gf.Vec3f(*resolved['atten_coeff']))
+    env_scope.CreateAttribute('uw:backscatterCoeff', Sdf.ValueTypeNames.Float3).Set(Gf.Vec3f(*resolved['backscatter_coeff']))
+    env_scope.CreateAttribute('uw:backscatterValue', Sdf.ValueTypeNames.Float3).Set(Gf.Vec3f(*resolved['backscatter_value']))
 
     # 1. Deep blue-green underwater dome light (replaces harsh white air background in Isaac Sim!)
     dome = UsdLux.DomeLight.Define(seabed_stage, '/World/Seabed/UnderwaterEnv/UnderwaterDome')
-    dome.CreateIntensityAttr(preset['dome_intensity'])
-    dome.CreateColorAttr(Gf.Vec3f(*preset['dome_color']))
+    dome.CreateIntensityAttr(float(resolved['dome_intensity']))
+    dome.CreateColorAttr(Gf.Vec3f(*resolved['dome_color']))
 
-    # 2. Filtered overhead sunlight
+    # 2. Filtered overhead sunlight (elevation 90° -> straight down along -Z -> RotateX=0; lower elevation -> tilted)
     sun = UsdLux.DistantLight.Define(seabed_stage, '/World/Seabed/UnderwaterEnv/SurfaceSunlight')
-    sun.CreateIntensityAttr(preset['sun_intensity'])
-    sun.CreateColorAttr(Gf.Vec3f(*preset['sun_color']))
+    sun.CreateIntensityAttr(float(resolved['sun_intensity']))
+    sun.CreateColorAttr(Gf.Vec3f(*resolved['sun_color']))
     sun.CreateAngleAttr(3.5)
-    UsdGeom.Xformable(sun.GetPrim()).AddRotateXYZOp().Set(Gf.Vec3f(30.0, -20.0, 15.0))
+    zenith_tilt = round(90.0 - float(resolved['sun_elevation_deg']), 2)
+    azimuth = float(resolved['sun_azimuth_deg'])
+    UsdGeom.Xformable(sun.GetPrim()).AddRotateXYZOp().Set(Gf.Vec3f(zenith_tilt, azimuth, 15.0))
 
     # 3. Far surrounding ocean floor apron (90x90m at z=-0.45m) so the active seabed never floats in empty space
     apron_mat = _make_pbr_mat(
         seabed_stage, '/World/Seabed/UnderwaterEnv/Looks', 'FarOceanFloor',
-        preset['far_seabed_color'], roughness=0.95,
+        resolved['far_seabed_color'], roughness=0.95,
     )
     apron = UsdGeom.Mesh.Define(seabed_stage, '/World/Seabed/UnderwaterEnv/FarOceanFloor')
-    r = 45.0
+    r = max(45.0, float(max(seabed_cfg.get('width_m', 16.0), seabed_cfg.get('depth_m', 12.0))) * 2.2)
     z_far = -0.42
     pts = [Gf.Vec3f(-r, -r, z_far), Gf.Vec3f(r, -r, z_far), Gf.Vec3f(r, r, z_far), Gf.Vec3f(-r, r, z_far)]
     apron.CreatePointsAttr(pts)
@@ -118,15 +298,24 @@ def add_underwater_environment(seabed_stage, seabed_cfg, water_preset='coastal')
     apron.CreateSubdivisionSchemeAttr('none')
     apron.CreateExtentAttr(UsdGeom.PointBased.ComputeExtent(pts))
     UsdShade.MaterialBindingAPI.Apply(apron.GetPrim()).Bind(apron_mat)
+    return resolved
 
 
-def add_underwater_ecology(seabed_stage, layout, height_fn, seed=42):
+def add_underwater_ecology(seabed_stage, layout, height_fn, seed=42, env_cfg=None):
     """Populate visual-only underwater ecology (kelp clusters, corals, pebbles, bubbles) outside the ROV corridor."""
+    resolved = resolve_environment_params(layout.get('water_preset', 'coastal'), env_cfg or layout.get('environment'))
+    counts = {'kelp_clusters': 0, 'coral_clusters': 0, 'pebbles': 0, 'bubbles': 0}
+    eco_root = '/World/Seabed/Ecology'
+    UsdGeom.Scope.Define(seabed_stage, eco_root)
+    density = float(resolved['ecology_density']) if resolved['ecology_enabled'] else 0.0
+    if density <= 1e-3:
+        return counts
+
     rng = random.Random(f'uw-ecology:{seed}')
     seabed_cfg = layout['seabed']
     w = float(seabed_cfg['width_m'])
     d = float(seabed_cfg['depth_m'])
-    hx, hy = 0.5 * w - 0.8, 0.5 * d - 0.8
+    hx, hy = max(1.0, 0.5 * w - 0.8), max(1.0, 0.5 * d - 0.8)
     path_xy = layout.get('reachability', {}).get('path_xy', [])
 
     # Keep a clean 1.0 m visual corridor around the A* path and target so ecology enhances rather than blocks
@@ -139,8 +328,6 @@ def add_underwater_ecology(seabed_stage, layout, height_fn, seed=42):
             return True
         return False
 
-    eco_root = '/World/Seabed/Ecology'
-    UsdGeom.Scope.Define(seabed_stage, eco_root)
     look_scope = eco_root + '/Looks'
 
     kelp_mats = [
@@ -158,10 +345,13 @@ def add_underwater_ecology(seabed_stage, layout, height_fn, seed=42):
     ]
     bubble_mat = _make_pbr_mat(seabed_stage, look_scope, 'Bubble', (0.78, 0.94, 0.98), roughness=0.10, opacity=0.45)
 
-    counts = {'kelp_clusters': 0, 'coral_clusters': 0, 'pebbles': 0, 'bubbles': 0}
+    n_kelp = int(round(14 * density))
+    n_coral = int(round(10 * density))
+    n_pebbles = int(round(45 * density))
+    n_bubbles = int(round(30 * density))
 
-    # 1. Kelp / seagrass clusters (14 clusters, 5-7 fronds each)
-    for k in range(14):
+    # 1. Kelp / seagrass clusters
+    for k in range(n_kelp):
         for _ in range(30):
             x, y = rng.uniform(-hx, hx), rng.uniform(-hy, hy)
             if near_path(x, y, 1.15):
@@ -187,8 +377,8 @@ def add_underwater_ecology(seabed_stage, layout, height_fn, seed=42):
             counts['kelp_clusters'] += 1
             break
 
-    # 2. Branching coral & tube sponge clusters (10 clusters)
-    for c in range(10):
+    # 2. Branching coral & tube sponge clusters
+    for c in range(n_coral):
         for _ in range(30):
             x, y = rng.uniform(-hx, hx), rng.uniform(-hy, hy)
             if near_path(x, y, 1.15):
@@ -220,14 +410,14 @@ def add_underwater_ecology(seabed_stage, layout, height_fn, seed=42):
             counts['coral_clusters'] += 1
             break
 
-    # 3. Scattered seabed pebbles & small stones (45 stones across the seabed)
-    for p in range(45):
+    # 3. Scattered seabed pebbles & small stones
+    for p in range(n_pebbles):
         x, y = rng.uniform(-hx, hx), rng.uniform(-hy, hy)
         z = height_fn(x, y, seabed_cfg)
         sx = rng.uniform(0.08, 0.28)
         sy = rng.uniform(0.07, 0.24)
         sz = rng.uniform(0.04, 0.14)
-        sph = UsdGeom.Sphere.Define(seabed_stage, f'{eco_root}/Pebble_{p:02d}')
+        sph = UsdGeom.Sphere.Define(seabed_stage, f'{eco_root}/Pebble_{p:03d}')
         sph.CreateRadiusAttr(0.5)
         sph.AddTranslateOp().Set(Gf.Vec3d(x, y, z + 0.30 * sz))
         sph.AddRotateZOp().Set(float(rng.uniform(0.0, 180.0)))
@@ -235,12 +425,12 @@ def add_underwater_ecology(seabed_stage, layout, height_fn, seed=42):
         UsdShade.MaterialBindingAPI.Apply(sph.GetPrim()).Bind(pebble_mats[p % len(pebble_mats)])
         counts['pebbles'] += 1
 
-    # 4. Subtle suspended bubbles / marine snow (30 tiny translucent spheres in mid-water)
-    for b in range(30):
+    # 4. Subtle suspended bubbles / marine snow
+    for b in range(n_bubbles):
         x = rng.uniform(-hx, hx)
         y = rng.uniform(-hy, hy)
         z = rng.uniform(0.8, 3.8)
-        bub = UsdGeom.Sphere.Define(seabed_stage, f'{eco_root}/Bubble_{b:02d}')
+        bub = UsdGeom.Sphere.Define(seabed_stage, f'{eco_root}/Bubble_{b:03d}')
         bub.CreateRadiusAttr(float(rng.uniform(0.012, 0.028)))
         bub.AddTranslateOp().Set(Gf.Vec3d(x, y, z))
         UsdShade.MaterialBindingAPI.Apply(bub.GetPrim()).Bind(bubble_mat)

@@ -71,12 +71,12 @@ G1_FAMILIES = {
             'columns': 3,
             'line_spacing_m': 1.5,
             'suspension_height_m': 3.8,
-            'hanging_length_m': 2.4,
-            'rope_width_m': 0.08,
-            'bend_m': 0.20,
+            'hanging_length_m': 2.5,
+            'rope_width_m': 0.14,
+            'bend_m': 0.22,
         },
         'footprint_m': [5.2, 3.3, 3.9],
-        'color_rgb': (0.34, 0.38, 0.26),
+        'color_rgb': (0.30, 0.39, 0.24),
         'roughness': 0.80,
         'metallic': 0.05,
         'acoustic_reflectivity': 0.55,
@@ -108,6 +108,44 @@ G1_FAMILIES = {
         'roughness': 0.88,
         'metallic': 0.04,
         'acoustic_reflectivity': 0.78,
+    },
+    'g1_subsea_pipeline': {
+        'id': 'g1_subsea_pipeline',
+        'family': 'subsea_pipeline',
+        'category': 'g1_parametric_structure',
+        'placement_rule': 'seabed_grounded',
+        'tags_zh': ['主干海管', '海底主管道', '输油管线', '海底管线系统'],
+        'tags_en': ['subsea_pipeline', 'trunkline', 'subsea_manifold'],
+        'params': {
+            'main_length_m': 8.4,
+            'branch_length_m': 2.2,
+            'pipe_radius_m': 0.34,
+            'center_z_m': 0.62,
+        },
+        'footprint_m': [9.6, 3.4, 1.85],
+        'color_rgb': (0.21, 0.26, 0.30),
+        'roughness': 0.46,
+        'metallic': 0.58,
+        'acoustic_reflectivity': 0.93,
+    },
+    'g1_shipwreck': {
+        'id': 'g1_shipwreck',
+        'family': 'shipwreck',
+        'category': 'g1_parametric_structure',
+        'placement_rule': 'seabed_grounded',
+        'tags_zh': ['沉船残骸', '沉船船体', '海底沉船'],
+        'tags_en': ['shipwreck', 'sunken_hull', 'wreckage'],
+        'params': {
+            'hull_length_m': 7.8,
+            'hull_beam_m': 3.1,
+            'hull_height_m': 1.85,
+            'roll_deg': 11.0,
+        },
+        'footprint_m': [8.2, 3.5, 3.4],
+        'color_rgb': (0.37, 0.21, 0.15),
+        'roughness': 0.82,
+        'metallic': 0.28,
+        'acoustic_reflectivity': 0.84,
     },
 }
 
@@ -235,6 +273,18 @@ def build_g1_members(asset_id, seed=42):
             for sy, sname in ((-2.2, 'R'), (2.2, 'L')):
                 parts.append(panel(f'pile_{ix}_{sname}', family, [px, sy, 0.5 * (wh - 0.4)], [0.36, 0.36, wh - 0.4], 'dam_pile'))
                 obstacle_boxes.append((px - 0.20, sy - 0.20, px + 0.20, sy + 0.20))
+
+    elif family == 'subsea_pipeline':
+        # DN650 (0.68m OD) heavy subsea trunkline along X (y=-0.65) + 90-deg sweep bend into manifold at (+3.6, +1.15)
+        obstacle_boxes.append((-4.55, -1.10, 4.05, -0.20))
+        obstacle_boxes.append((3.05, -0.65, 4.25, 1.60))
+        parts = [{'id': 'subsea_trunkline_system', 'structural_role': 'subsea_pipeline'}]
+
+    elif family == 'shipwreck':
+        hl = p['hull_length_m']
+        hb = p['hull_beam_m']
+        obstacle_boxes.append((-0.5 * hl, -0.5 * hb, 0.5 * hl, 0.5 * hb))
+        parts = [{'id': 'shipwreck_hull_assembly', 'structural_role': 'shipwreck_hull'}]
     else:
         raise ValueError('Unsupported G1 family: ' + str(family))
 
@@ -434,6 +484,267 @@ def _build_relief_concrete_box_mesh(stage, prim_path, pos, size_xyz, seed, mat, 
     return len(tris_np)
 
 
+def _build_subsea_pipeline_assembly(stage, prim_path, params, seed, pipe_mat):
+    """Build DN650 (0.68m OD) subsea trunkline with concrete saddle sleepers, free-span gap, yellow anodes & PLEM manifold."""
+    r = float(params.get('pipe_radius_m', 0.34))
+    cz = float(params.get('center_z_m', 0.62))
+    y_main = -0.65
+    x_start, x_bend = -4.4, 2.7
+    bend_r = 0.90  # smooth 90-deg sweep from (2.7, -0.65) -> (3.6, +0.25)
+    y_end = 1.30
+
+    concrete_mat = _define_g1_material(stage, '/World/Structures/G1Looks', 'Mat_subsea_concrete', (0.48, 0.50, 0.47), 0.90, 0.02)
+    yellow_mat = _define_g1_material(stage, '/World/Structures/G1Looks', 'Mat_subsea_yellow', (0.88, 0.66, 0.10), 0.42, 0.25)
+    flange_mat = _define_g1_material(stage, '/World/Structures/G1Looks', 'Mat_subsea_flange', (0.30, 0.35, 0.38), 0.40, 0.68)
+    valve_mat = _define_g1_material(stage, '/World/Structures/G1Looks', 'Mat_subsea_valve_red', (0.80, 0.22, 0.14), 0.45, 0.30)
+
+    count = 0
+
+    # 1. Continuous high-resolution swept tubular trunkline mesh (straight run + 90-deg elbow + lateral branch)
+    spine = []
+    for x in np.linspace(x_start, x_bend, 22):
+        spine.append((float(x), y_main, cz, 1.0, 0.0))
+    for ang in np.linspace(-0.5 * math.pi, 0.0, 10)[1:]:
+        px = x_bend + bend_r * math.cos(ang)
+        py = (y_main + bend_r) + bend_r * math.sin(ang)
+        tx = -math.sin(ang)
+        ty = math.cos(ang)
+        spine.append((float(px), float(py), cz, float(tx), float(ty)))
+    x_lat = x_bend + bend_r
+    for y in np.linspace(y_main + bend_r, y_end, 7)[1:]:
+        spine.append((float(x_lat), float(y), cz, 0.0, 1.0))
+
+    n_circ = 24
+    pts = []
+    tris = []
+    for px, py, pz, tx, ty in spine:
+        # Normal plane basis: n1 = (-ty, tx, 0), n2 = (0, 0, 1)
+        nx_v, ny_v = -ty, tx
+        for ic in range(n_circ):
+            th = 2.0 * math.pi * ic / n_circ
+            ca, sa = math.cos(th), math.sin(th)
+            pts.append([px + r * ca * nx_v, py + r * ca * ny_v, pz + r * sa])
+    for ir in range(len(spine) - 1):
+        b0 = ir * n_circ
+        b1 = (ir + 1) * n_circ
+        for ic in range(n_circ):
+            ic_next = (ic + 1) % n_circ
+            a, b = b0 + ic, b0 + ic_next
+            c, d = b1 + ic_next, b1 + ic
+            tris.append([a, b, c])
+            tris.append([a, c, d])
+    # End caps
+    c_start = len(pts)
+    pts.append([spine[0][0], spine[0][1], cz])
+    for ic in range(n_circ):
+        tris.append([c_start, (ic + 1) % n_circ, ic])
+    c_end = len(pts)
+    pts.append([spine[-1][0], spine[-1][1], cz])
+    last_ring = (len(spine) - 1) * n_circ
+    for ic in range(n_circ):
+        tris.append([c_end, last_ring + ic, last_ring + (ic + 1) % n_circ])
+
+    pts_np = np.asarray(pts, dtype=np.float64)
+    tris_np = np.asarray(tris, dtype=np.int32)
+    nrm_np = compute_vertex_normals(pts_np, tris_np)
+    pipe_mesh = UsdGeom.Mesh.Define(stage, f'{prim_path}/MainTrunkline')
+    usd_pts = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in pts_np]
+    pipe_mesh.CreatePointsAttr(usd_pts)
+    pipe_mesh.CreateFaceVertexCountsAttr([3] * len(tris_np))
+    pipe_mesh.CreateFaceVertexIndicesAttr(tris_np.reshape(-1).tolist())
+    pipe_mesh.CreateNormalsAttr([Gf.Vec3f(float(n[0]), float(n[1]), float(n[2])) for n in nrm_np])
+    pipe_mesh.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+    pipe_mesh.CreateDoubleSidedAttr(True)
+    pipe_mesh.CreateSubdivisionSchemeAttr('none')
+    pipe_mesh.CreateExtentAttr(UsdGeom.PointBased.ComputeExtent(usd_pts))
+    UsdPhysics.CollisionAPI.Apply(pipe_mesh.GetPrim()).CreateCollisionEnabledAttr(True)
+    UsdPhysics.MeshCollisionAPI.Apply(pipe_mesh.GetPrim()).CreateApproximationAttr('none')
+    UsdShade.MaterialBindingAPI.Apply(pipe_mesh.GetPrim()).Bind(pipe_mat)
+    pipe_mesh.GetPrim().CreateAttribute('g1:role', Sdf.ValueTypeNames.String).Set('trunkline_pipe')
+    count += 1
+
+    # 2. Concrete saddle sleepers (deliberate 3.5m free-span inspection gap between x=-1.5 and x=+2.0!)
+    saddle_h = max(0.24, cz - r + 0.08)
+    for idx, sx in enumerate((-3.7, -1.5, 2.0)):
+        _build_relief_concrete_box_mesh(
+            stage, f'{prim_path}/ConcreteSleeper_{idx:02d}',
+            [sx, y_main, 0.5 * saddle_h], [0.58, 1.24, saddle_h],
+            seed=int(seed) + idx * 17, mat=concrete_mat, relief_m=0.016, role='pipe_saddle',
+        )
+        count += 1
+
+    # 3. Subsea safety-yellow sacrificial anode collars & bolted flange rings
+    for idx, ax in enumerate((-2.7, -0.2, 1.1)):
+        anode = UsdGeom.Cylinder.Define(stage, f'{prim_path}/AnodeCollar_{idx:02d}')
+        anode.CreateAxisAttr('X')
+        anode.CreateRadiusAttr(float(r + 0.045))
+        anode.CreateHeightAttr(0.42)
+        anode.AddTranslateOp().Set(Gf.Vec3d(float(ax), y_main, cz))
+        UsdPhysics.CollisionAPI.Apply(anode.GetPrim()).CreateCollisionEnabledAttr(True)
+        UsdShade.MaterialBindingAPI.Apply(anode.GetPrim()).Bind(yellow_mat)
+        count += 1
+
+    for idx, fx in enumerate((-3.1, 0.45, 2.45)):
+        flg = UsdGeom.Cylinder.Define(stage, f'{prim_path}/FlangeJoint_{idx:02d}')
+        flg.CreateAxisAttr('X')
+        flg.CreateRadiusAttr(float(r + 0.09))
+        flg.CreateHeightAttr(0.14)
+        flg.AddTranslateOp().Set(Gf.Vec3d(float(fx), y_main, cz))
+        UsdPhysics.CollisionAPI.Apply(flg.GetPrim()).CreateCollisionEnabledAttr(True)
+        UsdShade.MaterialBindingAPI.Apply(flg.GetPrim()).Bind(flange_mat)
+        count += 1
+
+    # 4. End Subsea PLEM Manifold Skid & Valve Station at (x_lat, y_end)
+    _build_relief_concrete_box_mesh(
+        stage, f'{prim_path}/ManifoldMudmat',
+        [x_lat, y_end + 0.05, 0.14], [1.45, 1.45, 0.28],
+        seed=int(seed) + 91, mat=concrete_mat, relief_m=0.015, role='manifold_base',
+    )
+    count += 1
+
+    riser = UsdGeom.Cylinder.Define(stage, f'{prim_path}/ManifoldRiser')
+    riser.CreateAxisAttr('Z')
+    riser.CreateRadiusAttr(0.24)
+    riser.CreateHeightAttr(1.32)
+    riser.AddTranslateOp().Set(Gf.Vec3d(float(x_lat), float(y_end), 0.28 + 0.66))
+    UsdPhysics.CollisionAPI.Apply(riser.GetPrim()).CreateCollisionEnabledAttr(True)
+    UsdShade.MaterialBindingAPI.Apply(riser.GetPrim()).Bind(flange_mat)
+    count += 1
+
+    wheel = UsdGeom.Cylinder.Define(stage, f'{prim_path}/ValveHandwheel')
+    wheel.CreateAxisAttr('Z')
+    wheel.CreateRadiusAttr(0.36)
+    wheel.CreateHeightAttr(0.08)
+    wheel.AddTranslateOp().Set(Gf.Vec3d(float(x_lat), float(y_end), 1.68))
+    UsdPhysics.CollisionAPI.Apply(wheel.GetPrim()).CreateCollisionEnabledAttr(True)
+    UsdShade.MaterialBindingAPI.Apply(wheel.GetPrim()).Bind(valve_mat)
+    count += 1
+
+    # Yellow protective guard posts around manifold
+    for gi, (gx, gy) in enumerate(((-0.55, -0.55), (0.55, -0.55), (-0.55, 0.55), (0.55, 0.55))):
+        post = UsdGeom.Cylinder.Define(stage, f'{prim_path}/ManifoldGuard_{gi:02d}')
+        post.CreateAxisAttr('Z')
+        post.CreateRadiusAttr(0.055)
+        post.CreateHeightAttr(1.50)
+        post.AddTranslateOp().Set(Gf.Vec3d(float(x_lat + gx), float(y_end + gy + 0.05), 0.28 + 0.75))
+        UsdPhysics.CollisionAPI.Apply(post.GetPrim()).CreateCollisionEnabledAttr(True)
+        UsdShade.MaterialBindingAPI.Apply(post.GetPrim()).Bind(yellow_mat)
+        count += 1
+
+    return count
+
+
+def _build_shipwreck_assembly(stage, prim_path, params, seed, hull_mat):
+    """Build a 7.8m tapered listed vessel wreck hull with wheelhouse cabin, hatch coaming, and broken mast."""
+    hl = float(params.get('hull_length_m', 7.8))
+    hb = float(params.get('hull_beam_m', 3.1))
+    hh = float(params.get('hull_height_m', 1.85))
+    roll_rad = math.radians(float(params.get('roll_deg', 11.0)))
+    cr, sr = math.cos(roll_rad), math.sin(roll_rad)
+
+    cabin_mat = _define_g1_material(stage, '/World/Structures/G1Looks', 'Mat_wreck_cabin', (0.34, 0.38, 0.40), 0.78, 0.22)
+    deck_mat = _define_g1_material(stage, '/World/Structures/G1Looks', 'Mat_wreck_deck', (0.24, 0.18, 0.14), 0.88, 0.12)
+
+    # Tapered 7-station vessel hull cross-sections from stern (-0.5*hl) to sharp bow (+0.5*hl)
+    stations = [
+        (-0.50 * hl, 0.58, 1.05),
+        (-0.36 * hl, 0.88, 1.00),
+        (-0.15 * hl, 1.00, 0.96),
+        (0.12 * hl, 0.96, 0.96),
+        (0.30 * hl, 0.68, 1.02),
+        (0.43 * hl, 0.30, 1.10),
+        (0.50 * hl, 0.05, 1.18),
+    ]
+    # 7-point cross-section loop: port gunwale -> port chine -> keel -> stbd chine -> stbd gunwale -> stbd deck -> port deck
+    profile = [
+        (-1.0, 1.00),
+        (-0.78, 0.34),
+        (0.0, 0.0),
+        (0.78, 0.34),
+        (1.0, 1.00),
+        (0.75, 0.94),
+        (-0.75, 0.94),
+    ]
+    np_ring = len(profile)
+    pts = []
+    tris = []
+    for sx, beam_k, h_k in stations:
+        for py_k, pz_k in profile:
+            ly = 0.5 * hb * beam_k * py_k
+            lz = hh * h_k * pz_k
+            # Apply gentle starboard list and embed keel slightly in seabed
+            ry = ly * cr - lz * sr
+            rz = max(-0.05, ly * sr + lz * cr - 0.12)
+            pts.append([sx, ry, rz])
+
+    for i in range(len(stations) - 1):
+        b0 = i * np_ring
+        b1 = (i + 1) * np_ring
+        for j in range(np_ring):
+            jn = (j + 1) % np_ring
+            a, b = b0 + j, b0 + jn
+            c, d = b1 + jn, b1 + j
+            tris.append([a, b, c])
+            tris.append([a, c, d])
+    # Stern & bow caps
+    c0 = len(pts)
+    pts.append([stations[0][0], 0.0, 0.45 * hh])
+    for j in range(np_ring):
+        tris.append([c0, (j + 1) % np_ring, j])
+    c1 = len(pts)
+    last_b = (len(stations) - 1) * np_ring
+    pts.append([stations[-1][0], 0.0, 0.55 * hh])
+    for j in range(np_ring):
+        tris.append([c1, last_b + j, last_b + (j + 1) % np_ring])
+
+    pts_np = np.asarray(pts, dtype=np.float64)
+    tris_np = np.asarray(tris, dtype=np.int32)
+    nrm_np = compute_vertex_normals(pts_np, tris_np)
+    hull = UsdGeom.Mesh.Define(stage, f'{prim_path}/HullMesh')
+    usd_pts = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in pts_np]
+    hull.CreatePointsAttr(usd_pts)
+    hull.CreateFaceVertexCountsAttr([3] * len(tris_np))
+    hull.CreateFaceVertexIndicesAttr(tris_np.reshape(-1).tolist())
+    hull.CreateNormalsAttr([Gf.Vec3f(float(n[0]), float(n[1]), float(n[2])) for n in nrm_np])
+    hull.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+    hull.CreateDoubleSidedAttr(True)
+    hull.CreateSubdivisionSchemeAttr('none')
+    hull.CreateExtentAttr(UsdGeom.PointBased.ComputeExtent(usd_pts))
+    UsdPhysics.CollisionAPI.Apply(hull.GetPrim()).CreateCollisionEnabledAttr(True)
+    UsdPhysics.MeshCollisionAPI.Apply(hull.GetPrim()).CreateApproximationAttr('none')
+    UsdShade.MaterialBindingAPI.Apply(hull.GetPrim()).Bind(hull_mat)
+
+    # Stern wheelhouse superstructure
+    cabin = UsdGeom.Cube.Define(stage, f'{prim_path}/Wheelhouse')
+    cabin.CreateSizeAttr(1.0)
+    cabin.AddTranslateOp().Set(Gf.Vec3d(-0.22 * hl, -0.18, hh + 0.35))
+    cabin.AddRotateXOp().Set(float(params.get('roll_deg', 11.0)))
+    cabin.AddScaleOp().Set(Gf.Vec3f(1.85, 1.75, 1.15))
+    UsdPhysics.CollisionAPI.Apply(cabin.GetPrim()).CreateCollisionEnabledAttr(True)
+    UsdShade.MaterialBindingAPI.Apply(cabin.GetPrim()).Bind(cabin_mat)
+
+    # Forward cargo hatch coaming
+    hatch = UsdGeom.Cube.Define(stage, f'{prim_path}/CargoHatch')
+    hatch.CreateSizeAttr(1.0)
+    hatch.AddTranslateOp().Set(Gf.Vec3d(0.12 * hl, -0.14, hh - 0.12))
+    hatch.AddRotateXOp().Set(float(params.get('roll_deg', 11.0)))
+    hatch.AddScaleOp().Set(Gf.Vec3f(1.65, 1.35, 0.38))
+    UsdPhysics.CollisionAPI.Apply(hatch.GetPrim()).CreateCollisionEnabledAttr(True)
+    UsdShade.MaterialBindingAPI.Apply(hatch.GetPrim()).Bind(deck_mat)
+
+    # Broken tilted mast
+    mast = UsdGeom.Cylinder.Define(stage, f'{prim_path}/BrokenMast')
+    mast.CreateAxisAttr('Z')
+    mast.CreateRadiusAttr(0.085)
+    mast.CreateHeightAttr(2.45)
+    mast.AddTranslateOp().Set(Gf.Vec3d(-0.04 * hl, -0.25, hh + 1.05))
+    mast.AddRotateXYZOp().Set(Gf.Vec3f(16.0, -9.0, 0.0))
+    UsdPhysics.CollisionAPI.Apply(mast.GetPrim()).CreateCollisionEnabledAttr(True)
+    UsdShade.MaterialBindingAPI.Apply(mast.GetPrim()).Bind(cabin_mat)
+
+    return 4
+
+
 def compose_g1_assembly(stage, prim_path, asset_id, position_xyz, yaw_deg, seed):
     """Write a parametric G1 assembly into `stage` with per-member colliders (no solid outer parent box)."""
     spec = G1_FAMILIES[asset_id]
@@ -463,6 +774,16 @@ def compose_g1_assembly(stage, prim_path, asset_id, position_xyz, yaw_deg, seed)
         root_prim.CreateAttribute('asset:triangleCount', Sdf.ValueTypeNames.Int).Set(int(tris))
         return 1
 
+    if spec['family'] == 'subsea_pipeline':
+        cnt = _build_subsea_pipeline_assembly(stage, prim_path, spec['params'], seed, mat)
+        root_prim.CreateAttribute('asset:memberCount', Sdf.ValueTypeNames.Int).Set(int(cnt))
+        return cnt
+
+    if spec['family'] == 'shipwreck':
+        cnt = _build_shipwreck_assembly(stage, prim_path, spec['params'], seed, mat)
+        root_prim.CreateAttribute('asset:memberCount', Sdf.ValueTypeNames.Int).Set(int(cnt))
+        return cnt
+
     if spec['family'] == 'dam_sluice':
         total_tris = 0
         root_prim.CreateAttribute('asset:memberCount', Sdf.ValueTypeNames.Int).Set(len(members))
@@ -483,7 +804,23 @@ def compose_g1_assembly(stage, prim_path, asset_id, position_xyz, yaw_deg, seed)
         root_prim.CreateAttribute('asset:triangleCount', Sdf.ValueTypeNames.Int).Set(int(total_tris))
         return len(members)
 
-    root_prim.CreateAttribute('asset:memberCount', Sdf.ValueTypeNames.Int).Set(len(members))
+    extra_floats = 0
+    if spec['family'] == 'suspended_lines':
+        float_mat = _define_g1_material(stage, '/World/Structures/G1Looks', 'Mat_aqua_float', (0.88, 0.50, 0.10), 0.42, 0.10)
+        p = spec['params']
+        ys = [-0.5 * p['row_spacing_m'], 0.5 * p['row_spacing_m']]
+        span = (p['columns'] - 1) * p['line_spacing_m']
+        xs = [(i - 0.5 * (p['columns'] - 1)) * p['line_spacing_m'] for i in range(p['columns'])]
+        for ri, fy in enumerate(ys):
+            for ci, fx in enumerate(xs):
+                buoy = UsdGeom.Sphere.Define(stage, f'{prim_path}/MarkerFloat_{ri}_{ci}')
+                buoy.CreateRadiusAttr(0.24)
+                buoy.AddTranslateOp().Set(Gf.Vec3d(float(fx), float(fy), float(p['suspension_height_m'] + 0.18)))
+                UsdPhysics.CollisionAPI.Apply(buoy.GetPrim()).CreateCollisionEnabledAttr(True)
+                UsdShade.MaterialBindingAPI.Apply(buoy.GetPrim()).Bind(float_mat)
+                extra_floats += 1
+
+    root_prim.CreateAttribute('asset:memberCount', Sdf.ValueTypeNames.Int).Set(len(members) + extra_floats)
     for item in members:
         m_path = f"{prim_path}/{item['id']}"
         cube = UsdGeom.Cube.Define(stage, m_path)
@@ -498,4 +835,4 @@ def compose_g1_assembly(stage, prim_path, asset_id, position_xyz, yaw_deg, seed)
         UsdShade.MaterialBindingAPI.Apply(cube.GetPrim()).Bind(mat)
         cube.GetPrim().CreateAttribute('g1:role', Sdf.ValueTypeNames.String).Set(item['structural_role'])
 
-    return len(members)
+    return len(members) + extra_floats

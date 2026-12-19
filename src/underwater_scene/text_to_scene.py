@@ -13,7 +13,12 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdShade, UsdUtils
 
 from .asset_resolver import CONCEPT_MACROS, ZH_TO_EN_HINTS, resolve_unknown_term
 from .g1_parametric_assets import G1_FAMILIES, build_g1_members, compose_g1_assembly
-from .underwater_environment import add_underwater_ecology, add_underwater_environment
+from .underwater_environment import (
+    add_underwater_ecology,
+    add_underwater_environment,
+    resolve_environment_params,
+    write_oceansim_water_yaml,
+)
 
 
 VERSION = 'text-to-underwater-scene-0.2.0'
@@ -32,6 +37,18 @@ CN_NUMBERS = {
 KEYWORD_TO_ASSET = (
     # G1 parametric underwater structures
     ('水下洞穴', 'g1_underwater_cave'),
+    ('重型海底主干管线', 'g1_subsea_pipeline'),
+    ('海底主干管线', 'g1_subsea_pipeline'),
+    ('主干管线', 'g1_subsea_pipeline'),
+    ('重型海管', 'g1_subsea_pipeline'),
+    ('主干海管', 'g1_subsea_pipeline'),
+    ('subsea trunkline', 'g1_subsea_pipeline'),
+    ('subsea pipeline', 'g1_subsea_pipeline'),
+    ('倾斜沉船残骸', 'g1_shipwreck'),
+    ('沉船残骸', 'g1_shipwreck'),
+    ('沉船船体', 'g1_shipwreck'),
+    ('沉船', 'g1_shipwreck'),
+    ('shipwreck', 'g1_shipwreck'),
     ('岩石隧道', 'g1_underwater_cave'),
     ('洞穴', 'g1_underwater_cave'),
     ('溶洞', 'g1_underwater_cave'),
@@ -250,7 +267,9 @@ def parse_scene_text(prompt, seed=42, registry=None, *, allow_online_fetch=False
     lowered_all = text.lower()
     undulating = any(k in lowered_all for k in ('地形起伏', '起伏', '沙丘', '丘陵', 'undulating', 'dunes', 'hilly'))
     terrain_mode = 'undulating' if undulating else 'flat'
-    if any(k in lowered_all for k in ('浑浊', '浊水', '低能见度', 'turbid')):
+    if any(k in lowered_all for k in ('中等浑浊', '半浑浊', '轻度浑浊', '近岸', 'coastal')):
+        water_preset = 'coastal'
+    elif any(k in lowered_all for k in ('浑浊', '浊水', '低能见度', 'turbid')):
         water_preset = 'turbid'
     elif any(k in lowered_all for k in ('清澈', '清水', '高能见度', 'clear')):
         water_preset = 'clear'
@@ -594,16 +613,30 @@ def _check_2d_reachability(seabed_w, seabed_d, start_xy, goal_xy, obstacle_boxes
     return {'reachable': False, 'path_xy': [], 'robot_radius_m': robot_radius}
 
 
-def solve_layout(spec, registry):
+def solve_layout(spec, registry, *, allow_unreachable=False):
     """Deterministic constraint layout solver supporting Poly Haven, G1 structures, spatial patterns, and terrain."""
     rng = random.Random(int(spec['seed']))
     assets = registry['assets']
     g1_assets = registry.get('g1_assets', G1_FAMILIES)
-    seabed_cfg = spec['seabed']
+    seabed_cfg = dict(spec['seabed'])
     seabed_w = float(seabed_cfg['width_m'])
     seabed_d = float(seabed_cfg['depth_m'])
     half_w, half_d = 0.5 * seabed_w, 0.5 * seabed_d
-    rov_start = list(spec['rov_start_m'])
+    seabed_cfg.setdefault('thickness_m', 0.2)
+    seabed_cfg.setdefault('material_id', 'seabed_coast_sand_03')
+    seabed_cfg.setdefault('phase_rad', round((int(spec['seed']) % 100) * 0.0628, 3))
+    raw_rov = spec.get('rov_start_m')
+    if (
+        isinstance(raw_rov, (list, tuple))
+        and len(raw_rov) == 3
+        and abs(float(raw_rov[0])) <= half_w - 1.2
+        and abs(float(raw_rov[1])) <= half_d - 1.2
+    ):
+        rov_start = [float(raw_rov[0]), float(raw_rov[1]), float(raw_rov[2])]
+    else:
+        rx = round(-half_w + 2.2, 2)
+        rz = round(max(1.5, seabed_height(rx, 0.0, seabed_cfg) + 1.3), 3)
+        rov_start = [rx, 0.0, rz]
     rov_box = (rov_start[0] - 0.9, rov_start[1] - 0.9, rov_start[0] + 0.9, rov_start[1] + 0.9)
     embed = 0.03 if seabed_cfg.get('terrain_mode') == 'undulating' else 0.0
 
@@ -677,6 +710,9 @@ def solve_layout(spec, registry):
                     if aid in ('g1_culvert', 'g1_suspended_lines', 'g1_underwater_cave', 'g1_dam_sluice') and search_zone in ('center', 'any') and attempt < 25:
                         px = rng.uniform(-1.5, 2.5)
                         py = rng.uniform(-0.8, 0.8) if search_zone == 'center' else rng.uniform(-half_d + hy + 0.8, half_d - hy - 0.8)
+                    elif aid in ('g1_subsea_pipeline', 'g1_shipwreck') and search_zone in ('center', 'any') and attempt < 35:
+                        px = rng.uniform(max(-half_w + hx + 2.4, -0.5), min(half_w - hx - 1.2, 2.4))
+                        py = rng.uniform(-0.9, 0.7) if search_zone == 'center' else rng.uniform(-half_d + hy + 0.8, half_d - hy - 0.8)
                     else:
                         xmin, xmax, ymin, ymax = _zone_bounds(search_zone, half_w, half_d, hx + 0.6, hy + 0.6, portal_x)
                         px = rng.uniform(xmin, xmax)
@@ -893,6 +929,85 @@ def solve_layout(spec, registry):
     if target_placement is None:
         raise RuntimeError('Layout solver produced no target placement')
 
+    # Apply optional user drag-and-drop XY overrides (re-snapping Z to terrain & rebuilding A* obstacles)
+    manual = spec.get('manual_overrides') or {}
+    has_manual = False
+    if isinstance(manual, dict) and manual:
+        rov_xy = manual.get('rov_xy')
+        if isinstance(rov_xy, (list, tuple)) and len(rov_xy) == 2:
+            rx = max(-half_w + 0.8, min(half_w - 0.8, float(rov_xy[0])))
+            ry = max(-half_d + 0.8, min(half_d - 0.8, float(rov_xy[1])))
+            rz = round(max(1.5, seabed_height(rx, ry, seabed_cfg) + 1.3), 3)
+            rov_start = [round(rx, 4), round(ry, 4), rz]
+            has_manual = True
+
+        ov_map = manual.get('placements') or {}
+        if isinstance(ov_map, dict) and ov_map:
+            for p in placements:
+                key = p['prim_path'] if p['prim_path'] in ov_map else (
+                    f"chain:{p['chain_group']}" if p.get('chain_group') and f"chain:{p['chain_group']}" in ov_map else None
+                )
+                if key is not None:
+                    xy = ov_map[key]
+                    if isinstance(xy, (list, tuple)) and len(xy) == 2:
+                        if key.startswith('chain:'):
+                            dx = float(xy[0])
+                            dy = float(xy[1])
+                            nx = max(-half_w + 0.4, min(half_w - 0.4, p['position'][0] + dx))
+                            ny = max(-half_d + 0.4, min(half_d - 0.4, p['position'][1] + dy))
+                            sdx, sdy = nx - p['position'][0], ny - p['position'][1]
+                        else:
+                            nx = max(-half_w + 0.4, min(half_w - 0.4, float(xy[0])))
+                            ny = max(-half_d + 0.4, min(half_d - 0.4, float(xy[1])))
+                            sdx, sdy = nx - p['position'][0], ny - p['position'][1]
+                        p['position'] = [round(nx, 4), round(ny, 4), ground_z(nx, ny)]
+                        bx = p['box_xy']
+                        p['box_xy'] = [round(bx[0] + sdx, 4), round(bx[1] + sdy, 4), round(bx[2] + sdx, 4), round(bx[3] + sdy, 4)]
+                        has_manual = True
+
+            for g1 in g1_placements:
+                if g1['prim_path'] in ov_map:
+                    xy = ov_map[g1['prim_path']]
+                    if isinstance(xy, (list, tuple)) and len(xy) == 2:
+                        fb = g1['footprint_box_xy']
+                        ghw, ghd = 0.5 * (fb[2] - fb[0]), 0.5 * (fb[3] - fb[1])
+                        nx = max(-half_w + ghw + 0.3, min(half_w - ghw - 0.3, float(xy[0])))
+                        ny = max(-half_d + ghd + 0.3, min(half_d - ghd - 0.3, float(xy[1])))
+                        sdx, sdy = nx - g1['position'][0], ny - g1['position'][1]
+                        g1['position'] = [round(nx, 4), round(ny, 4), ground_z(nx, ny)]
+                        g1['footprint_box_xy'] = [round(fb[0] + sdx, 4), round(fb[1] + sdy, 4), round(fb[2] + sdx, 4), round(fb[3] + sdy, 4)]
+                        g1['obstacle_boxes_xy'] = [
+                            [round(ob[0] + sdx, 4), round(ob[1] + sdy, 4), round(ob[2] + sdx, 4), round(ob[3] + sdy, 4)]
+                            for ob in g1['obstacle_boxes_xy']
+                        ]
+                        has_manual = True
+
+            if portal_pillars and '/World/Structures/Frame' in ov_map:
+                xy = ov_map['/World/Structures/Frame']
+                if isinstance(xy, (list, tuple)) and len(xy) == 2:
+                    px = max(-half_w + 0.6, min(half_w - 0.6, float(xy[0])))
+                    py = max(-half_d + 1.3, min(half_d - 1.3, float(xy[1])))
+                    zb = ground_z(px, py)
+                    portal_pillars = [
+                        {'prim_path': '/World/Structures/Frame/Left', 'position': [round(px, 4), round(py + 1.0, 4), round(zb + 1.0, 4)], 'scale': [0.2, 0.2, 2.0], 'rotate_x_deg': 0.0},
+                        {'prim_path': '/World/Structures/Frame/Right', 'position': [round(px, 4), round(py - 1.0, 4), round(zb + 1.0, 4)], 'scale': [0.2, 0.2, 2.0], 'rotate_x_deg': 0.0},
+                        {'prim_path': '/World/Structures/Frame/Top', 'position': [round(px, 4), round(py, 4), round(zb + 2.1, 4)], 'scale': [0.2, 0.2, 2.2], 'rotate_x_deg': 90.0},
+                    ]
+                    has_manual = True
+
+        if has_manual:
+            occupied_boxes = []
+            for p in placements:
+                if p['role'] != 'target':
+                    occupied_boxes.append(tuple(p['box_xy']))
+            for g1 in g1_placements:
+                occupied_boxes.extend(tuple(ob) for ob in g1['obstacle_boxes_xy'])
+            if portal_pillars:
+                p_left = portal_pillars[0]['position']
+                p_right = portal_pillars[1]['position']
+                occupied_boxes.append((p_left[0] - 0.1, p_left[1] - 0.1, p_left[0] + 0.1, p_left[1] + 0.1))
+                occupied_boxes.append((p_right[0] - 0.1, p_right[1] - 0.1, p_right[0] + 0.1, p_right[1] + 0.1))
+
     clearance_3d = _check_3d_portal_clearance(g1_placements)
     if not clearance_3d['passed']:
         raise RuntimeError(f"G1 pass-through structure failed 3D ROV clearance check: {clearance_3d}")
@@ -903,19 +1018,25 @@ def solve_layout(spec, registry):
         (target_placement['position'][0], target_placement['position'][1]),
         occupied_boxes,
     )
-    if not reachability['reachable']:
+    if not reachability['reachable'] and not allow_unreachable:
         raise RuntimeError('Generated layout is not reachable from ROV start to target')
 
+    env_resolved = resolve_environment_params(
+        spec.get('water_preset', 'coastal'),
+        spec.get('environment'),
+    )
     return {
         'version': VERSION,
         'seed': int(spec['seed']),
-        'water_preset': spec.get('water_preset', 'coastal'),
+        'water_preset': env_resolved['water_preset'],
+        'environment': env_resolved,
         'seabed': seabed_cfg,
         'rov_start_m': rov_start,
         'portal_pillars': portal_pillars,
         'g1_placements': g1_placements,
         'placements': placements,
         'target': target_placement,
+        'has_manual_overrides': has_manual,
         'clearance_3d': clearance_3d,
         'reachability': reachability,
     }
@@ -1016,8 +1137,20 @@ def compose_scene_from_layout(directory, robot_asset, registry, layout, *, dynam
 
     # 2. seabed.usda (flat or undulating + underwater atmosphere + visual ecology dressing)
     _build_seabed_layer(stages['seabed'], layout['seabed'], sand_mat, directory)
-    add_underwater_environment(stages['seabed'], layout['seabed'], water_preset=layout.get('water_preset', 'coastal'))
-    add_underwater_ecology(stages['seabed'], layout, seabed_height, seed=layout['seed'])
+    env_resolved = add_underwater_environment(
+        stages['seabed'],
+        layout['seabed'],
+        water_preset=layout.get('water_preset', 'coastal'),
+        env_cfg=layout.get('environment'),
+    )
+    add_underwater_ecology(
+        stages['seabed'],
+        layout,
+        seabed_height,
+        seed=layout['seed'],
+        env_cfg=env_resolved,
+    )
+    write_oceansim_water_yaml(directory / 'oceansim_water.yaml', env_resolved)
 
     # 3 & 4. structures.usda & targets.usda
     for entry in layout['placements']:
@@ -1164,6 +1297,7 @@ def verify_generated_scene(scene_path, layout):
         g1_member_total += len(children)
 
     keys = sorted(collider_ranges)
+    manual_overlaps = []
     for i, ka in enumerate(keys):
         for kb in keys[i + 1:]:
             if chain_groups[ka] is not None and chain_groups[ka] == chain_groups[kb]:
@@ -1171,7 +1305,10 @@ def verify_generated_scene(scene_path, layout):
             ra, rb = collider_ranges[ka], collider_ranges[kb]
             if (ra.GetMin()[0] < rb.GetMax()[0] - 1e-2 and ra.GetMax()[0] > rb.GetMin()[0] + 1e-2
                     and ra.GetMin()[1] < rb.GetMax()[1] - 1e-2 and ra.GetMax()[1] > rb.GetMin()[1] + 1e-2):
-                raise ValueError(f'Overlapping colliders: {ka} and {kb}')
+                if layout.get('has_manual_overrides'):
+                    manual_overlaps.append([ka, kb])
+                else:
+                    raise ValueError(f'Overlapping colliders: {ka} and {kb}')
 
     portal_opening_m = None
     if layout['portal_pillars']:

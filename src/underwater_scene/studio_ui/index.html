@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>水下场景生成器</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- 极简顶栏：场景生成 | 资产库 | 历史记录 -->
+    <header class="topbar">
+      <span class="topbar-title">水下场景生成器</span>
+      <nav class="top-nav" id="top-nav">
+        <button type="button" class="nav-btn active" data-page="studio">场景生成</button>
+        <button type="button" class="nav-btn" data-page="assets">资产库 <span id="nav-asset-count" class="nav-count"></span></button>
+      </nav>
+      <button type="button" id="btn-history" class="link-btn">
+        历史记录 <span id="job-indicator" class="dot-live hidden"></span>
+      </button>
+    </header>
+
+    <!-- ==================== 页面 1：场景生成 ==================== -->
+    <main id="page-studio" class="main">
+      <div class="hero-heading">
+        <h1>构建水下 USD 场景</h1>
+        <p>选择预设结构并微调环境参数，支持右侧直接拖拽物体或切换 3D 实景预览。</p>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- 左侧：参数与生成卡片 -->
+        <div class="left-col">
+          <section class="composer">
+            <div class="composer-top">
+              <div class="tabs">
+                <button type="button" class="tab active" data-mode="template">预设模板</button>
+                <button type="button" class="tab" data-mode="text">文本描述</button>
+              </div>
+              <button type="button" id="btn-reroll" class="text-action">重新随机位置</button>
+            </div>
+
+            <!-- 模式 1：模板点选 (+ 保存自定义模板) -->
+            <div id="pane-template" class="mode-area">
+              <div id="tpl-list" class="chip-group"></div>
+              <div id="save-tpl-inline" class="save-tpl-inline hidden">
+                <input type="text" id="input-tpl-name" maxlength="16" placeholder="输入模板名称，回车保存" />
+                <button type="button" id="btn-confirm-tpl" class="btn-secondary-sm">保存</button>
+                <button type="button" id="btn-cancel-tpl" class="text-action">取消</button>
+              </div>
+              <div id="tpl-desc" class="muted-note"></div>
+            </div>
+
+            <!-- 模式 2：自然语言生成（LLM + 5 项门控验证 Harness） -->
+            <div id="pane-text" class="mode-area hidden">
+              <textarea id="input-prompt" rows="3" placeholder="用自然语言描述水下场景，例如：在近岸起伏海床中央布置一条重型海底主干管线，两侧散落礁石，远处放海洋浮标作为巡检目标..."></textarea>
+              <div class="prompt-footer">
+                <div id="example-list" class="example-links"></div>
+                <div class="prompt-actions">
+                  <button type="button" id="btn-llm-toggle" class="text-action">
+                    模型：<span id="llm-active-label">离线规则</span>
+                  </button>
+                  <button type="button" id="btn-parse" class="btn-secondary-sm">解析场景</button>
+                </div>
+              </div>
+
+              <!-- 可折叠的模型配置面板（支持免费本地 Ollama / 免费云端 API / 离线规则） -->
+              <div id="llm-box" class="llm-panel hidden">
+                <div class="llm-preset-row">
+                  <select id="select-llm-preset"></select>
+                  <button type="button" id="btn-llm-test" class="btn-secondary-sm hidden">测试连接</button>
+                </div>
+                <div id="llm-preset-note" class="llm-note"></div>
+                <div id="llm-fields" class="hidden">
+                  <div class="llm-grid">
+                    <input type="text" id="llm-base-url" placeholder="API Base URL (如 http://127.0.0.1:11434/v1)" />
+                    <input type="text" id="llm-model" placeholder="模型名称 (如 qwen2.5:3b / glm-4-flash)" />
+                  </div>
+                  <div class="llm-key-row">
+                    <input type="password" id="llm-api-key" placeholder="API Key（本地 Ollama 可留空，仅存当前浏览器）" />
+                    <span id="llm-test-status" class="llm-test-status"></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 5 项门控验证结果条（Narcissus-style Verification Harness） -->
+              <div id="harness-result" class="harness-card hidden">
+                <div class="harness-head">
+                  <span id="harness-engine" class="harness-engine">离线规则</span>
+                  <span id="harness-score" class="harness-score">5/5 门控通过</span>
+                </div>
+                <div id="harness-summary" class="harness-summary"></div>
+                <div id="harness-gates" class="harness-gates"></div>
+                <div id="harness-repairs" class="harness-repairs hidden"></div>
+              </div>
+            </div>
+
+            <!-- 核心参数列表 -->
+            <div class="params">
+              <div class="param-row" id="row-difficulty">
+                <span class="param-name">复杂度</span>
+                <div class="seg" id="diff-seg">
+                  <button type="button" data-diff="easy" class="seg-btn">简单</button>
+                  <button type="button" data-diff="medium" class="seg-btn active">中等</button>
+                  <button type="button" data-diff="hard" class="seg-btn">困难</button>
+                </div>
+              </div>
+
+              <div class="param-row">
+                <span class="param-name">空间尺寸</span>
+                <div class="param-control">
+                  <input type="range" id="slider-size" min="12" max="28" step="2" value="20" />
+                  <span id="val-size" class="param-val">20 × 14 m</span>
+                </div>
+              </div>
+
+              <div class="param-row">
+                <span class="param-name">海床地形</span>
+                <div class="param-control">
+                  <div class="seg seg-compact" id="terrain-seg">
+                    <button type="button" data-terrain="flat" class="seg-btn">平坦</button>
+                    <button type="button" data-terrain="undulating" class="seg-btn active">起伏</button>
+                  </div>
+                  <input type="range" id="slider-amp" min="0.10" max="0.56" step="0.02" value="0.30" />
+                  <span id="val-amp" class="param-val">0.30 m</span>
+                </div>
+              </div>
+
+              <div class="param-row">
+                <span class="param-name">水体浑浊度</span>
+                <div class="param-control">
+                  <input type="range" id="slider-turbidity" min="0" max="1" step="0.01" value="0.45" />
+                  <span id="val-turbidity" class="param-val">0.45</span>
+                </div>
+              </div>
+
+              <div class="param-row">
+                <span class="param-name">光照强度</span>
+                <div class="param-control">
+                  <input type="range" id="slider-brightness" min="30" max="160" step="5" value="100" />
+                  <span id="val-brightness" class="param-val">100%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 折叠的高级微调 -->
+            <details class="more-panel">
+              <summary>更多选项</summary>
+              <div class="more-content">
+                <div class="check-group">
+                  <label class="clean-check"><input type="checkbox" id="chk-ecology" checked /> 水下生态装饰</label>
+                  <label class="clean-check"><input type="checkbox" id="chk-robot" checked /> 包含 ROV 机器人</label>
+                  <label class="clean-check"><input type="checkbox" id="chk-dynamic" /> 目标物开启刚体物理</label>
+                  <label class="clean-check"><input type="checkbox" id="chk-water-trio" /> 同时导出清澈 / 近岸 / 浑浊三档同布局对照</label>
+                </div>
+
+                <div class="sub-block">
+                  <div class="sub-header">
+                    <span>资产构成（<span id="asset-count">0</span> · 点击可切换目标）</span>
+                    <div class="inline-add">
+                      <select id="select-add-asset"></select>
+                      <button type="button" id="btn-add-asset" class="btn-secondary-sm">添加</button>
+                    </div>
+                  </div>
+                  <div id="asset-tags" class="asset-list"></div>
+                </div>
+
+                <div class="sub-block batch-row">
+                  <span>批量导出</span>
+                  <div class="inline-add">
+                    <input type="number" id="batch-count" value="5" min="2" max="20" />
+                    <span class="muted-inline">个随机场景</span>
+                    <button type="button" id="btn-batch" class="btn-secondary-sm">开始批量生成</button>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <!-- 底部状态与主按钮 -->
+            <div class="composer-bottom">
+              <span id="status-text" class="status-text">就绪</span>
+              <button type="button" id="btn-generate" class="btn-primary">生成 USD 场景</button>
+            </div>
+          </section>
+
+          <!-- 生成结果条 -->
+          <section id="result-bar" class="result-bar hidden">
+            <div class="result-meta">
+              <span class="result-title" id="result-name">studio-scene</span>
+              <span class="result-path" id="result-path"></span>
+            </div>
+            <div class="result-actions">
+              <button type="button" id="btn-open-isaac" class="btn-dark-outline">在 Isaac Sim 中打开</button>
+              <button type="button" id="btn-open-rov" class="btn-ghost-sm">ROV 视角</button>
+              <button type="button" id="btn-copy-path" class="btn-ghost-sm">复制路径</button>
+            </div>
+          </section>
+        </div>
+
+        <!-- 右侧：线框 / Isaac 3D 实景一体化预览卡片 -->
+        <section class="preview-card">
+          <div class="preview-head">
+            <div class="preview-head-left">
+              <div class="tabs" id="preview-mode-tabs">
+                <button type="button" class="tab active" data-pmode="2d">线框布局</button>
+                <button type="button" class="tab" data-pmode="3d">3D 实景</button>
+              </div>
+              <span id="preview-summary" class="preview-meta">20 × 14 m</span>
+            </div>
+            <div class="preview-head-right">
+              <button type="button" id="btn-reset-drag" class="text-action hidden">还原挪动</button>
+              <button type="button" id="btn-reset-view" class="text-action">重置视角</button>
+              <button type="button" id="btn-refresh-3d" class="btn-secondary-sm hidden">刷新实景</button>
+            </div>
+          </div>
+
+          <!-- 视图 A：2D 可拖拽线框画布 -->
+          <div id="pane-preview-2d" class="preview-body">
+            <canvas id="preview-canvas"></canvas>
+            <div id="preview-tooltip" class="preview-tooltip hidden"></div>
+          </div>
+
+          <!-- 视图 B：Isaac 3D 实景渲染视口 -->
+          <div id="pane-preview-3d" class="preview-3d-body hidden">
+            <div id="p3d-loading" class="p3d-placeholder hidden">
+              <div class="spinner-ring"></div>
+              <div id="p3d-loading-text" class="p3d-msg">正在启动 Isaac Sim 渲染器（首次约 15 秒，后续仅需 2 秒）...</div>
+            </div>
+
+            <div id="p3d-stage" class="p3d-stage hidden">
+              <img id="p3d-image" src="" alt="Isaac 3D Preview" />
+              <div class="p3d-overlay-bar">
+                <div class="seg seg-compact" id="p3d-cam-seg">
+                  <button type="button" class="seg-btn active" data-cam="overview">全局俯视</button>
+                  <button type="button" class="seg-btn" data-cam="rov_pov">ROV 第一视角</button>
+                </div>
+                <span id="p3d-timing" class="p3d-meta"></span>
+              </div>
+              <div id="p3d-stale-bar" class="p3d-stale hidden">
+                <span>参数或物体位置已改动</span>
+                <button type="button" id="btn-stale-rerender" class="btn-secondary-sm">更新 3D 画面</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="preview-foot-2d" class="preview-foot">
+            <div class="legend-items">
+              <span><i class="lg-mark lg-start"></i>起点</span>
+              <span><i class="lg-mark lg-target"></i>目标</span>
+              <span><i class="lg-mark lg-struct"></i>主体结构</span>
+              <span><i class="lg-mark lg-prop"></i>障碍资产</span>
+              <span><i class="lg-line"></i>导航路径</span>
+            </div>
+            <span class="preview-hint">直接拖动方块可挪位置 · 滚轮缩放</span>
+          </div>
+
+          <div id="preview-foot-3d" class="preview-foot hidden">
+            <span id="p3d-worker-state" class="preview-hint">Isaac RTX 无头渲染（含水体光衰与浑浊度雾感）</span>
+            <button type="button" id="btn-free-vram" class="text-action hidden">释放显存</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ==================== 页面 2：独立资产库 ==================== -->
+    <main id="page-assets" class="main hidden">
+      <div class="hero-heading">
+        <h1>水下资产库</h1>
+        <p>浏览当前已注册的 3D 资产，直接从 Poly Haven 下载 CC0 模型，或导入团队自建的 USD / OBJ / STL / glTF 资产。</p>
+      </div>
+
+      <!-- 资产导入与在线下载卡片 -->
+      <section class="composer asset-intake-card">
+        <div class="composer-top">
+          <div class="tabs" id="intake-tabs">
+            <button type="button" class="tab active" data-intake="local">导入自建 / 本地资产</button>
+            <button type="button" class="tab" data-intake="polyhaven">Poly Haven 在线下载入库</button>
+          </div>
+          <span class="muted-inline">自动转为 Z 轴朝上 · 底面对齐海床 · 带碰撞与声呐属性</span>
+        </div>
+
+        <!-- 导入 A：本地/自建模型 -->
+        <div id="intake-local" class="intake-body">
+          <div class="intake-grid">
+            <div class="field-col">
+              <label class="mini-label">上传模型文件 (.usd / .usda / .usdc / .obj / .stl / .zip)</label>
+              <input type="file" id="import-file" accept=".usd,.usda,.usdc,.obj,.stl,.gltf,.zip" />
+            </div>
+            <div class="field-col">
+              <label class="mini-label">或填写本机路径（适合大文件或外部目录）</label>
+              <input type="text" id="import-local-path" placeholder="/home/mok/.../my_asset.usd 或 .obj" />
+            </div>
+          </div>
+
+          <div class="intake-grid four-col">
+            <div class="field-col">
+              <label class="mini-label">资产英文 ID</label>
+              <input type="text" id="import-id" placeholder="如 subsea_valve_01" />
+            </div>
+            <div class="field-col">
+              <label class="mini-label">中文显示名</label>
+              <input type="text" id="import-name-zh" placeholder="如 水下阀门" />
+            </div>
+            <div class="field-col">
+              <label class="mini-label">目标最大尺寸 (米，自动校准单位)</label>
+              <input type="number" id="import-target-size" step="0.05" min="0.05" max="15" placeholder="留空则保持原尺寸" />
+            </div>
+            <div class="field-col">
+              <label class="mini-label">材质 (自动赋声呐反射率)</label>
+              <select id="import-material">
+                <option value="metal">金属 (强反射 0.92)</option>
+                <option value="concrete">混凝土 (0.74)</option>
+                <option value="rock">岩石 (0.76)</option>
+                <option value="plastic" selected>塑料 / 复合 (0.50)</option>
+                <option value="wood">木质 (0.45)</option>
+                <option value="rubber">橡胶 (0.40)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="intake-footer">
+            <div class="inline-add">
+              <span class="mini-label" style="margin:0;">碰撞体形状：</span>
+              <select id="import-collider" style="width:auto;">
+                <option value="box">长方体包围盒 (Box)</option>
+                <option value="cylinder">圆柱体 (Cylinder)</option>
+              </select>
+            </div>
+            <button type="button" id="btn-import-asset" class="btn-primary">标准化导入资产库</button>
+          </div>
+        </div>
+
+        <!-- 导入 B：Poly Haven 在线直连下载 -->
+        <div id="intake-polyhaven" class="intake-body hidden">
+          <div class="recommended-row">
+            <span class="mini-label" style="margin:0;">推荐水下/工业 CC0 模型（点击填入）：</span>
+            <div id="ph-recommended" class="example-links"></div>
+          </div>
+
+          <div class="intake-grid four-col">
+            <div class="field-col" style="grid-column: span 2;">
+              <label class="mini-label">Poly Haven 模型名或页面链接</label>
+              <input type="text" id="ph-slug" placeholder="如 concrete_road_barrier 或 https://polyhaven.com/a/..." />
+            </div>
+            <div class="field-col">
+              <label class="mini-label">中文显示名</label>
+              <input type="text" id="ph-name-zh" placeholder="如 混凝土防撞墩" />
+            </div>
+            <div class="field-col">
+              <label class="mini-label">目标最大尺寸 (米，可选)</label>
+              <input type="number" id="ph-target-size" step="0.05" min="0.1" max="15" placeholder="自动校准" />
+            </div>
+          </div>
+
+          <div class="intake-footer">
+            <div class="inline-add">
+              <span class="mini-label" style="margin:0;">声呐材质：</span>
+              <select id="ph-material" style="width:auto;">
+                <option value="metal">金属 (0.92)</option>
+                <option value="concrete">混凝土 (0.74)</option>
+                <option value="rock">岩石 (0.76)</option>
+                <option value="wood">木质 (0.45)</option>
+                <option value="plastic">塑料 (0.50)</option>
+              </select>
+              <span id="ph-dl-status" class="muted-inline" style="margin-left:8px;"></span>
+            </div>
+            <button type="button" id="btn-ph-download" class="btn-primary">下载并自动转 USD 入库</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 已入库资产总览 -->
+      <div class="catalog-toolbar">
+        <div class="tabs" id="catalog-filter-tabs">
+          <button type="button" class="tab active" data-filter="all">全部资产</button>
+          <button type="button" class="tab" data-filter="g1_structure">水工主结构</button>
+          <button type="button" class="tab" data-filter="polyhaven">标准贴图实物</button>
+          <button type="button" class="tab" data-filter="custom">自建与扩展</button>
+        </div>
+        <span id="catalog-count-label" class="preview-meta"></span>
+      </div>
+
+      <div id="catalog-grid" class="catalog-grid"></div>
+    </main>
+  </div>
+
+  <!-- 右侧历史记录抽屉 -->
+  <div id="backdrop" class="backdrop hidden"></div>
+  <aside id="drawer" class="drawer hidden">
+    <div class="drawer-head">
+      <span>历史记录</span>
+      <button type="button" id="btn-close-drawer" class="link-btn">关闭</button>
+    </div>
+    <div id="jobs-area" class="jobs-area hidden"></div>
+    <div id="history-items" class="history-items"></div>
+  </aside>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
