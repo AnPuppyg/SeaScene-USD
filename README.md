@@ -93,4 +93,5 @@ bash scripts/run_usd_python.sh -m unittest discover -s tests -p "test_*.py" -v
 
 ## 更多文档
 
-LLM 接入、外部 USD/glTF 模型入库、Isaac Sim GUI 预览及常见问题排错见 [docs/TUTORIAL.md](docs/TUTORIAL.md)。
+- **可视化生成器（Scene Studio）详细使用说明**（模板、自然语言 5 项门控、2D 拖拽、3D 实景预览、资产库导入与下载）：[docs/STUDIO_GUIDE.md](docs/STUDIO_GUIDE.md)
+- **命令行工具、Isaac Sim 仿真接入与常见问题排错**：[docs/TUTORIAL.md](docs/TUTORIAL.md)
